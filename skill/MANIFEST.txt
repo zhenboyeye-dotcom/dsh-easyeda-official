@@ -1,6 +1,6 @@
 # skill/MANIFEST.txt — dsh-easyeda-official 内置 skill 清单
 
-> 由 `tmp_skillsearch/skill_curate_check.py` 生成并校验（校验状态：**PASS**，24 个 skill，总计 **9.59 MB** / 预算 15 MB）。修改 skill 后请重跑脚本。
+> 24 个 skill，总计 9.59 MB。清单为人工维护的参考文件，新增/修改 skill 时同步更新本文件。
 
 ## 1. 清单总览
 
@@ -67,7 +67,7 @@
 
 ## 3. 校验结果
 
-- 校验脚本：`tmp_skillsearch/skill_curate_check.py`（frontmatter YAML 解析、kebab-case、目录名=name、description 非空、坏引用 grep、体积预算、MANIFEST 一致性）。
+- 校验方式：frontmatter YAML 解析、kebab-case、目录名=name、description 非空、坏引用 grep、体积预算、MANIFEST 一致性。
 - 结果：**PASS** — 24/24 个 `skill/*/SKILL.md` 通过 frontmatter 校验；错误 0 项，警告 2 项。
 - 坏引用扫描模式（全文本文件）：旧格式 skill 仓库名（format-skill 旧名及 pro 变体）、旧工具包名（tooling 旧名）、`KiCad` 10 版本字样、KiCad 命令行工具名。
 - 允许项（警告）：旧 D 盘路径仅作为 `lceda-layout-skill` CLI 探测的末位回退路径与文档说明出现，不影响本机（PATH / `C:\Program Files\lceda-pro` 优先）。
@@ -88,6 +88,5 @@
 
 ## 5. 维护说明
 
-- 新增/删除/修改 skill：同步更新本脚本顶部 `META`（source/purpose/changes），然后运行 `python tmp_skillsearch/skill_curate_check.py` 重新生成本文件并校验；加 `--check` 只校验不写。
-- 脚本退出码：0=无 ERROR（允许 WARN）；1=存在 ERROR。
+- 新增/删除/修改 skill：同步更新本文件对应行（名称、用途、来源、体积）。
 - 工具名约定：DSH 内一律 `mcp__easyeda__easyeda_*` / `mcp__easyeda__lcsc_*`；本机无 KiCad CLI、无独立“立创商城 MCP”。
