@@ -1,0 +1,19 @@
+{
+  "name": "dsh-easyeda-official",
+  "version": "0.6.0",
+  "description": "DSH bundle: senior hardware-engineer workflow for EasyEDA Pro (JLCEDA Pro). Official desktop CLI/MCP tools; LCSC official MCP with API-key onboarding (local credential store, no config editing) plus keyless fallback; sourcing/purchasing gate (in-stock & popular parts first, out-of-stock escalates to customer with Taobao alternatives); curated schematic, PCB, power-tree, layout, review, debug and firmware-architecture skills.",
+  "license": "MIT",
+  "main": "./index.js",
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "mcp/",
+    "skill/",
+    "README.md",
+    "NOTICE",
+    "LICENSE"
+  ],
+  "engines": { "node": ">=20.17.0" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "dependencies": { "@modelcontextprotocol/sdk": "1.30.0" }
+}

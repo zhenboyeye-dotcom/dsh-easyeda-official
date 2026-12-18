@@ -1,0 +1,74 @@
+{
+  "slug": "lcsc-agent",
+  "name": "立创商城AI助手",
+  "version": "1.0.8",
+  "publishedAt": "2026-11-25",
+  "protocol": "MCP 2025-06-18 (compatible with 2024-11-05 clients)",
+  "apiKeyPortal": "https://www.szlcsc.com/lc_agent.html",
+  "installSources": [
+    "download-link-with-apikey",
+    "skill-market",
+    "zip-import"
+  ],
+  "credentials": {
+    "storage": ".credentials/lcsc_apikey",
+    "scope": "mcp-session-only",
+    "visibleInChat": false,
+    "overwriteOnUpdate": true
+  },
+  "versionHandshake": {
+    "source": "_meta.json.version",
+    "timing": "first-mcp-session-init-only",
+    "scope": "mcp-session-level",
+    "param": "skill_version",
+    "aliases": [
+      "skillVersion",
+      "clientInfo.version"
+    ],
+    "fallback": "session-level-header",
+    "neverInToolArgs": true
+  },
+  "autoUpdate": {
+    "trigger": "server-version-mismatch-notice",
+    "packageUrlSource": "server packageUrl, fallback SKILL_PACKAGE_URL",
+    "preserveCredentials": true,
+    "maxUpdateRoundsPerSession": 2,
+    "requiresRehandshake": true,
+    "requiresToolsListCheck": true
+  },
+  "capabilities": [
+    "price_stock_query",
+    "alternatives",
+    "datasheet",
+    "tech_params",
+    "core_features",
+    "applications",
+    "datasheet_summary",
+    "datasheet_qa",
+    "bom_quote",
+    "spot_pre_order"
+  ],
+  "excludedCapabilities": [
+    "price_trend"
+  ],
+  "mcpTools": [
+    "search_components",
+    "get_component_detail",
+    "get_datasheet_info",
+    "find_alternatives",
+    "create_bom",
+    "get_bom_progress",
+    "get_bom_page_url",
+    "convert_product_code",
+    "match_components",
+    "get_more_channels",
+    "get_spot_pre_order_url",
+    "search_channel_products",
+    "get_component_details_list"
+  ],
+  "files": [
+    "SKILL.md",
+    "examples.md",
+    "_meta.json"
+  ]
+}

@@ -1,0 +1,6 @@
+dsh-easyeda-official
+
+Workflow gate concepts and wording in skill/SKILL.md are adapted from
+easyeda-agent (https://github.com/zhoushoujianwork/easyeda-agent), MIT License.
+No easyeda-agent code, CLI, daemon, or connector is bundled; all editor
+operations use the official EasyEDA Pro / JLCEDA Pro desktop built-in CLI.

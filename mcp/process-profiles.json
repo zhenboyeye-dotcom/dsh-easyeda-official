@@ -1,0 +1,39 @@
+{
+  "$comment": "DFM 工艺档位（嘉立创 / JLCPCB）。数值取自 skill/easyeda-project/references/live/references/fab-rules-jlcpcb.json（JLCPCB capabilities + 用户 JLCEDA 2026-07-01 双层/多层规则导出），是保守默认值；下单前以板厂当日能力为准。easyeda_pcb_metrics 的 process 参数选这里的 key。",
+  "source": "skill/easyeda-project/references/live/references/fab-rules-jlcpcb.json",
+  "profiles": {
+    "jlc-2layer": {
+      "label": "嘉立创 2 层 1oz 标准工艺（默认）",
+      "layers": 2,
+      "minTrackWidthMil": 5,
+      "minClearanceMil": 4,
+      "viaDrillMinMil": 12,
+      "viaPadMinMil": 20,
+      "annularRingMinMil": 5,
+      "copperToEdgeMil": 10,
+      "recommended": { "trackSignalMil": 10, "trackPowerMil": 20, "viaDrillMil": 12, "viaPadMil": 24, "clearanceMil": 6 }
+    },
+    "jlc-2layer-2oz": {
+      "label": "嘉立创 2 层 2oz 铜厚",
+      "layers": 2,
+      "minTrackWidthMil": 6.5,
+      "minClearanceMil": 6.5,
+      "viaDrillMinMil": 12,
+      "viaPadMinMil": 20,
+      "annularRingMinMil": 5,
+      "copperToEdgeMil": 10,
+      "recommended": { "trackSignalMil": 12, "trackPowerMil": 25, "viaDrillMil": 12, "viaPadMil": 24, "clearanceMil": 8 }
+    },
+    "jlc-4layer": {
+      "label": "嘉立创 4 层 1oz 标准工艺",
+      "layers": 4,
+      "minTrackWidthMil": 4,
+      "minClearanceMil": 4,
+      "viaDrillMinMil": 8,
+      "viaPadMinMil": 12,
+      "annularRingMinMil": 5,
+      "copperToEdgeMil": 10,
+      "recommended": { "trackSignalMil": 6, "trackPowerMil": 12, "viaDrillMil": 12, "viaPadMil": 24, "clearanceMil": 6 }
+    }
+  }
+}

@@ -1,0 +1,207 @@
+# =============================================================================
+# board.yaml — 结构化硬件配置（AI 解析用）
+# =============================================================================
+# 此文件为 machine-readable 格式，AI 读取此文件生成代码。
+# 用户阅读请参考同目录下的 board.md（人类可读版）。
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# 芯片信息
+# ---------------------------------------------------------------------------
+chip:
+  model: ""          # 例如: STM32F407VGT6
+  series: ""         # 例如: STM32F4
+  vendor: ""        # 例如: STMicroelectronics
+  core: ""           # 例如: Cortex-M4
+  fpu: true          # 是否有 FPU
+  cache: false       # 是否有 I/D Cache
+
+  # 内存布局（单位: bytes）
+  flash_size: 0      # 例如: 1048576 (1MB)
+  ram_size: 0        # 例如: 196608 (192KB)
+  flash_base: 0x08000000
+  ram_base: 0x20000000
+
+  # 时钟配置（由用户填写或 parse_ioc.py 自动提取）
+  clock:
+    source: ""       # HSI / HSE / PLL
+    hse_value: 0     # Hz，例如: 8000000
+    sysclk: 0        # Hz，例如: 168000000
+    hclk: 0          # Hz
+    pclk1: 0         # Hz
+    pclk2: 0         # Hz
+
+# ---------------------------------------------------------------------------
+# 引脚分配
+# ---------------------------------------------------------------------------
+# 格式: 每行一个引脚，AI 按此顺序解析
+pins:
+
+  - name: ""
+    port: ""         # A / B / C / D / E / F / G
+    number: 0        # 0-15
+    full: ""         # PA0, PB6 等（AI 直接使用）
+    function: ""     # 功能名，例如: I2C1_SCL, USART1_TX
+    mode: ""         # AF_PP / OUTPUT_PP / INPUT 等
+    af: 0            # Alternate Function 编号（可选）
+    speed: ""        # LOW / MEDIUM / HIGH / VERY_HIGH
+    pupd: ""         # NONE / UP / DOWN
+    otype: ""        # PP / OD（推挽/开漏）
+    remark: ""        # 备注
+
+# ---------------------------------------------------------------------------
+# 外设配置
+# ---------------------------------------------------------------------------
+peripherals:
+
+  usart:
+    - name: USART1
+      rx_pin: ""     # 例如: PA10
+      tx_pin: ""     # 例如: PA9
+      baudrate: 115200
+      parity: none   # none / odd / even
+      stop_bits: 1
+      flow_ctrl: none
+
+  i2c:
+    - name: I2C1
+      scl_pin: ""    # 例如: PB6
+      sda_pin: ""    # 例如: PB7
+      speed: 400000  # 100000 或 400000
+      addressing_mode: 7bit  # 7bit / 10bit
+      duty_cycle: 2  # 1 / 2（T_low:T_high 比值）
+
+  spi:
+    - name: SPI1
+      sck_pin: ""    # 例如: PA5
+      mosi_pin: ""   # 例如: PA7
+      miso_pin: ""   # 例如: PA6
+      nss_pin: ""    # 可选
+      mode: 3        # 0-3（时钟极性+相位）
+      prescaler: 2   # 分频系数
+
+  timer:
+    - name: TIM1
+      ch1_pin: ""
+      ch2_pin: ""
+      ch3_pin: ""
+      ch4_pin: ""
+      frequency: 0
+      pwm_resolution: 16  # 8/16 位
+
+  adc:
+    - name: ADC1
+      channels: []   # 例如: [0, 1, 2] 对应通道 0, 1, 2
+      resolution: 12  # 12 位
+      sampling_time: 3  # 采样周期数
+
+  gpio:
+    - name: ""       # 引脚功能名
+      pin: ""        # PA0 等
+      mode: OUTPUT_PP
+      initial_state: 0  # 0=低, 1=高
+
+  can:
+    - name: CAN1
+      rx_pin: ""
+      tx_pin: ""
+      baudrate: 500000          # 125000 / 250000 / 500000 / 1000000
+      mode: normal              # normal / loopback / silent
+      auto_retransmit: true
+
+  usb:
+    - name: USB_OTG_FS
+      mode: device              # device / host / otg
+      vbus_pin: ""
+      id_pin: ""
+      dp_pin: ""
+      dm_pin: ""
+
+  dma:
+    - name: DMA1
+      stream: 0
+      channel: 0
+      direction: M2P            # M2M / M2P / P2M
+      priority: HIGH            # LOW / MEDIUM / HIGH / VERY_HIGH
+      mode: NORMAL              # NORMAL / CIRCULAR
+
+  rtc:
+    - name: RTC
+      clock_source: LSE         # LSE / LSI / HSE_DIV
+      lse_freq: 32768
+      format: 24H               # 12H / 24H
+      alarm_enabled: false
+
+  wdt:
+    iwdg:
+      enabled: false
+      prescaler: 32             # IWDG 预分频
+      reload: 4095              # 重装载值
+      timeout_ms: 1000
+    wwdg:
+      enabled: false
+      prescaler: 2              # WWDG 预分频
+      window: 0x40              # 窗口值
+      reload: 0x7F              # 计数器值
+
+  exti:
+    - pin: ""
+      port: ""
+      trigger: RISING           # RISING / FALLING / BOTH
+      callback_name: ""
+
+  qspi:
+    - name: QUADSPI
+      clk_pin: ""
+      io0_pin: ""
+      io1_pin: ""
+      io2_pin: ""
+      io3_pin: ""
+      ncs_pin: ""
+      clk_prescaler: 4
+      flash_size: 0             # 外部 Flash 大小（bytes）
+
+# ---------------------------------------------------------------------------
+# 中断配置
+# ---------------------------------------------------------------------------
+nvic:
+  priority_group: 4             # 0-7，优先级分组（决定 pre/sub 位数分配）
+
+interrupts:
+  - name: ""         # 中断名，例如: USART1_IRQn
+    priority: 0      # 优先级（数字越小越高）
+    subpriority: 0   # 子优先级
+
+# ---------------------------------------------------------------------------
+# 项目配置（Skill 行为控制）
+# ---------------------------------------------------------------------------
+project:
+  dynamic_memory: forbidden   # forbidden / allowed
+  rtos: none                  # none / freertos / rtthread / zephyr
+  misra_level: basic          # none / basic / full
+  toolchain: ""               # gcc / iar / keil / sdcc
+  debug_level: 1              # 0=release, 1=debug
+  debug_probe: ""             # stlink / jlink / daplink / openocd / pyocd
+
+# RTOS 详细配置（project.rtos != none 时生效）
+rtos_config:
+  tick_rate: 1000             # 系统滴答频率（Hz）
+  heap_size: 15360            # FreeRTOS heap 大小（bytes）
+  max_priorities: 32
+  min_stack: 128              # 最小任务栈（words）
+  idle_should_yield: true
+  use_preemption: true
+  use_mutexes: true
+  use_recursive_mutexes: false
+  use_counting_semaphores: true
+  use_timers: true
+  use_trace: false            # Tracealyzer / SystemView 支持
+
+# ---------------------------------------------------------------------------
+# 项目特定元信息
+# ---------------------------------------------------------------------------
+meta:
+  project_name: ""
+  author: ""
+  created_date: ""
+  board_md_version: "1.0"

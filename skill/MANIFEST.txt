@@ -1,0 +1,93 @@
+# skill/MANIFEST.txt — dsh-easyeda-official 内置 skill 清单
+
+> 由 `tmp_skillsearch/skill_curate_check.py` 生成并校验（校验状态：**PASS**，24 个 skill，总计 **9.59 MB** / 预算 15 MB）。修改 skill 后请重跑脚本。
+
+## 1. 清单总览
+
+来源：`~/.agents/skills`；证据/评审型 skill 源目录为 `hardware-agency-agents__<name>`，拷入后目录名与 frontmatter `name` 统一为该 skill 的 name。`easyeda-official` 为插件原有 skill 重写，`eda-fullflow` 为新建。
+
+<!-- SKILL_TABLE_START -->
+| # | skill | 来源 | 用途（一句话） | 体积 |
+| --- | --- | --- | --- | --- |
+| 1 | `easyeda-official` | 插件原有 v0.1.0（重写为 v0.3.0；门禁改编自 zhoushoujianwork/easyeda-agent, MIT） | 总入口：官方 EDA/LCSC 双 MCP 工具表、子 skill 路由表、12 条工作循环门禁（含选型/采购门禁）与真实工程推荐流程。 | 31.0 KB |
+| 2 | `eda-fullflow` | 新建（本插件原创） | 端到端资深硬件工程师工作流路由：6 阶段输入/工具/产物/验收判据与阶段间门禁（含选型采购门禁）。 | 21.9 KB |
+| 3 | `lcsc-sourcing` | 新建（本插件原创，v0.3.0） | 立创商城选型与采购门禁：官方 LCSC MCP（mcp__lcsc__*）用法与 API Key 引导、有货+热门优先、无货/停售停下问客户并给淘宝替代、BOM 报价与交付检查清单。 | 9.3 KB |
+| 4 | `lcsc-agent` | ~/.agents/skills\lcsc-agent（官方 zip 安装，v1.0.8） | 立创商城官方采购助手：官方任务卡模板（查询、替代料、规格书问答、BOM 配单、渠道、下单链接、编号转换）与字段口径。 | 312.5 KB |
+| 5 | `hardware-architecture` | ~/.agents/skills\hardware-architecture | 进入具体原理图/PCB 前的方案分析：可验证指标、系统框图、电源树、接口与资源预算、初选与成本风险。 | 67.8 KB |
+| 6 | `schematic-design` | ~/.agents/skills\schematic-design | 具体电路/原理图设计、计算与逐脚审查（供电、复位、启动、接口、NC、ERC/DRC 前网表/封装检查）。 | 86.4 KB |
+| 7 | `lceda-sch-rules` | ~/.agents/skills\lceda-sch-rules | 原理图制图规范与 .esch2 审查清单（多页、标题栏、分区框、端子/地符号、走线配色、位号）。 | 41.2 KB |
+| 8 | `easyeda-eprj3` | ~/.agents/skills\easyeda-eprj3 | 离线创建/编辑/验证 .eprj3 工程（库解析、精确几何与网表生成、审计脚本）。 | 1.41 MB |
+| 9 | `easyeda-format` | ~/.agents/skills\easyeda-format | EasyEDA 文档格式参考：类型索引、图元字段、JSON Schema、示例、validate.js/validate-source.js。 | 1.90 MB |
+| 10 | `easyeda-project` | ~/.agents/skills\easyeda-project | 工程访问路线选择与验收证据：V4 本地文件/GUI/旧路线区分与质量门禁。 | 758.5 KB |
+| 11 | `easyeda-cli` | ~/.agents/skills\easyeda-cli | 官方 lceda-pro/easyeda-pro CLI 命令族（detect/open/invoke/doc/export）与源 API 读写指引。 | 112.3 KB |
+| 12 | `easyeda-api` | ~/.agents/skills\easyeda-api | Editor API 词典（类/枚举/接口）、扩展开发文档与排障（含 6800KB 参考语料）。 | 4.46 MB |
+| 13 | `lceda-layout-skill` | ~/.agents/skills\lceda-layout-skill | 嘉立创EDA 工程级绘板与审板：Phase 0-4 门禁、工艺防呆、按场景规范、审板模式、CLI 无头覆铜与严格 DRC 闭环。 | 185.9 KB |
+| 14 | `pcb-layout` | ~/.agents/skills\pcb-layout | PCB 布局/布线/热/机械/EMC/DFM/DRC/制造交付审查的方法论与可验证规则。 | 64.5 KB |
+| 15 | `bom-reviewer` | ~/.agents/skills\hardware-agency-agents__bom-reviewer（目录重命名） | 审查 CSV/XLSX/工程 BOM 的位号、数量、DNP、封装、料号，核对阶梯价与库存。 | 7.1 KB |
+| 16 | `datasheet-and-alternate-analyzer` | ~/.agents/skills\hardware-agency-agents__datasheet-and-alternate-analyzer（目录重命名） | 从手册 PDF/表格/截图提取参数，核对引脚、电气裕量与替代条件。 | 7.0 KB |
+| 17 | `schematic-reviewer` | ~/.agents/skills\hardware-agency-agents__schematic-reviewer（目录重命名） | 按页/位号/引脚审查供电、复位、启动与接口（可审查 PDF/网表/ERC 报告）。 | 6.5 KB |
+| 18 | `embedded-hardware-reviewer` | ~/.agents/skills\hardware-agency-agents__embedded-hardware-reviewer（目录重命名） | MCU/MPU 最小系统、复位/时钟/启动、下载调试接口、外设/电平/保护与量产测试评审。 | 6.8 KB |
+| 19 | `power-electronics-reviewer` | ~/.agents/skills\hardware-agency-agents__power-electronics-reviewer（目录重命名） | AC/DC、DC/DC、LDO、电源树、功率器件、磁件、环路、纹波/瞬态/热/EMI 与功率布局评审。 | 6.8 KB |
+| 20 | `pcb-implementation-reviewer` | ~/.agents/skills\hardware-agency-agents__pcb-implementation-reviewer（目录重命名） | 投板前综合评审（原理图/PCB/叠层/阻抗/回流/DFM/DFA/BOM/测试点/量产资料），Blocker/Major/Minor/Question 输出。 | 6.9 KB |
+| 21 | `embedded-skill` | ~/.agents/skills\embedded-skill | 嵌入式工程师 AI 助手：以 STM32 为主建立板级引脚心智模型（board.yaml）并生成适配硬件代码。 | 98.1 KB |
+| 22 | `embedded-debug-agent-matrix` | ~/.agents/skills\embedded-debug-agent-matrix | 嵌入式软硬件联合调试：引脚/时序/寄存器约束、固件生成与构建日志反思、串口/SWD 与闭环调试。 | 13.2 KB |
+| 23 | `embedded-log-analyzer` | ~/.agents/skills\hardware-agency-agents__embedded-log-analyzer（目录重命名） | MCU/RTOS/嵌入式 Linux 单份或多份日志分析：时间戳对齐、首处分歧、复位/崩溃/外设超时。 | 10.2 KB |
+| 24 | `oscilloscope-waveform-analyzer` | ~/.agents/skills\hardware-agency-agents__oscilloscope-waveform-analyzer（目录重命名） | 示波器 CSV/采样表/截图分析：上升下降时间、周期、脉宽、过冲、纹波、通道延迟与可复算结果。 | 3.5 KB |
+| | **合计** | | | **9.59 MB** |
+<!-- SKILL_TABLE_END -->
+
+## 2. 逐 skill 修改点（相对上游/原版）
+
+| skill | 对原版修改点 |
+| --- | --- |
+| `easyeda-official` | 重写。保留原 11 条门禁并新增第 12 条选型/采购门禁（优先立创有货且热门；无货/停售/买不到必须停下问客户并给淘宝候选，确认后才继续）；新增 16 个 mcp__easyeda__* 工具表、官方立创商城 MCP（mcp__lcsc__*，14 工具）节与 API Key 引导（不手改配置、不重启、不回显 Key）、子 skill 路由表（24 个 skill 全覆盖，含 lcsc-sourcing / lcsc-agent）、真实工程 9 步流程、环境适配备注（无 KiCad CLI、双 LCSC 通道、CLI 路径）；v0.3.0。 |
+| `eda-fullflow` | 新建。阶段 1 需求/电源树 → 2 分功能页原理图 → 3 器件选型与成本 → 4 PCB 布局布线/层叠阻抗/铺铜/DRC → 5 投板前评审 → 6 调试与固件架构；每阶段给输入、MCP 工具/skill、产物文件、验收判据、常见坑；附阶段间门禁、工具速查、边界风险。v0.3.0 起阶段 3 接入官方 mcp__lcsc__* 与 lcsc-sourcing / lcsc-agent：优先立创有货且热门的料，无货/停售/买不到必须停下向客户提问并给淘宝可购候选，确认后才继续。 |
+| `lcsc-sourcing` | 新建。数据源优先级（官方 MCP > 免 Key 公开接口降级 > 网页补充）；API Key 引导话术与落盘位置（~/.agents/skills/lcsc-agent/.credentials/lcsc_apikey、~/.dsh/secrets/lcsc-api-key、LCSC_API_KEY），收到 Key 只写不回显；选型 6 原则（有货、热门/主流、生命周期、按数量档价格、参数裕量与封装、可采购性交付）；缺货硬门禁（事实 + 方案 A 立创替代 + 方案 B 淘宝候选 + 明确提问，确认后才推进，禁止静默换料/伪造链接库存价格）；BOM 报价字段与检查清单。 |
+| `lcsc-agent` | 拷贝自立创商城官方 `https://agent.szlcsc.com/skills/lcsc-agent.zip`（SKILL.md + examples.md + _meta.json）；仅规则追加：API Key 只保存在用户本地凭据文件、绝不回显/写日志，工具经本插件 `mcp__lcsc__*` 调用；其余正文未改。 |
+| `hardware-architecture` | 仅修正引用路径：live 参考语料改插件内同级 ../easyeda-project/references/live/references/（第 122 行）；正文未改。 |
+| `schematic-design` | 坏引用（旧格式 skill 仓库名）→ easyeda-format（2 处）；live 参考语料路径改插件内同级路径；正文未大改。 |
+| `lceda-sch-rules` | 审核未发现坏引用或缺失工具依赖，原样保留。 |
+| `easyeda-eprj3` | docs/format-reference.md 5 处旧格式 skill 名 → easyeda-format，标题与 anchor 同步；docs/workflow.md companion 改为插件内 ../easyeda-format；scripts/tools/audit-format.js 注释/usage/描述 3 处改名（--format-skill 仍必填）。 |
+| `easyeda-format` | README.md 安装段改为插件内置版（无需外部下载；validate.js 依赖 ajv/ajv-formats，validate-source.js 零依赖）；类型/格式文档未改。 |
+| `easyeda-project` | SKILL.md 旧工具包名表述改为 easyeda-eprj3 + easyeda-format（并注明不含旧 V3 Agent/daemon 工具）；references/v4-local-workflow.md 旧格式 skill 名 → easyeda-format；live/ 语料保留（见体积评估）。 |
+| `easyeda-cli` | SKILL.md 注明插件内路径 skill/easyeda-cli，并说明本插件 easyeda-official 以 mcp__easyeda__* 暴露同一官方 CLI；正文未改。 |
+| `easyeda-api` | SKILL.md 顶部加插件适配说明（无独立 bridge/扩展，改用 mcp__easyeda__*；格式查 ../easyeda-format），description、格式文档节与 Troubleshooting 改 MCP 路径；README.md/README.zh-Hans.md/format/README.md 改为插件内置指针；references/ 词典未改。 |
+| `lceda-layout-skill` | tools/cli_bridge.py 新增 detect_default_cli()（PATH → C:\Program Files\lceda-pro → D:\app 回退）；references/cli_workflow.md 更新本机 CLI 路径与探测顺序、注明 MCP 封装同一 CLI。其余 rules/skills/references 未改。 |
+| `pcb-layout` | 坏引用（旧格式 skill 仓库名）→ easyeda-format；live 参考语料路径改插件内同级路径；正文未大改。 |
+| `bom-reviewer` | 目录与 frontmatter name 统一为 bom-reviewer；description 与工具块改嘉立创 EDA MCP（easyeda_export/easyeda_bom_quote/easyeda_invoke）+ 内置 lcsc_search/lcsc_part/lcsc_bom_quote/lcsc_alternatives；BOM 取数三路径；注明本机无 KiCad CLI；区分 DNP/不装配/排除；保留审查方法与表格。 |
+| `datasheet-and-alternate-analyzer` | 目录与 name 统一；description 与取数块改嘉立创 EDA MCP（easyeda_health→session→easyeda_invoke 取器件/引脚/网表；本地 .eprj3 可走 easyeda-project V4 + easyeda-eprj3）；候选料核对改内置 lcsc_search/lcsc_part/lcsc_alternatives；无 KiCad 依赖；保留分析方法。 |
+| `schematic-reviewer` | 目录与 name 统一；description 与取数块合并为嘉立创 EDA MCP（health/sessions/open → invoke 取网表 → easyeda_drc 原理图目标或 sch_Drc.check；器件手册 lcsc_search/lcsc_part）；保留信号路径与审查方法。 |
+| `embedded-hardware-reviewer` | 仅目录重命名（frontmatter name 原即一致）；审核无坏引用或缺失工具依赖，正文未改。 |
+| `power-electronics-reviewer` | 仅目录重命名；审核无坏引用或缺失工具依赖，正文未改。 |
+| `pcb-implementation-reviewer` | 仅目录重命名；审核无坏引用或缺失工具依赖，正文未改。 |
+| `embedded-skill` | 审核无坏引用或缺失工具依赖，原样保留。 |
+| `embedded-debug-agent-matrix` | 审核无坏引用或缺失工具依赖，原样保留。 |
+| `embedded-log-analyzer` | 仅目录重命名；审核无坏引用或缺失工具依赖，正文未改。 |
+| `oscilloscope-waveform-analyzer` | 仅目录重命名；审核无坏引用或缺失工具依赖，正文未改。 |
+
+## 3. 校验结果
+
+- 校验脚本：`tmp_skillsearch/skill_curate_check.py`（frontmatter YAML 解析、kebab-case、目录名=name、description 非空、坏引用 grep、体积预算、MANIFEST 一致性）。
+- 结果：**PASS** — 24/24 个 `skill/*/SKILL.md` 通过 frontmatter 校验；错误 0 项，警告 2 项。
+- 坏引用扫描模式（全文本文件）：旧格式 skill 仓库名（format-skill 旧名及 pro 变体）、旧工具包名（tooling 旧名）、`KiCad` 10 版本字样、KiCad 命令行工具名。
+- 允许项（警告）：旧 D 盘路径仅作为 `lceda-layout-skill` CLI 探测的末位回退路径与文档说明出现，不影响本机（PATH / `C:\Program Files\lceda-pro` 优先）。
+- 体积预算：文件实际字节合计 9.59 MB ≤ 15 MB（余量 5.41 MB）；约 1900 个小文件，`du -sk` 磁盘块占用约 14.4 MB，同样 ≤ 15 MB。
+
+### 警告明细
+
+- WARN: lceda-layout-skill/references/cli_workflow.md:16: 'D:\app' (legacy fallback path in lceda-layout-skill CLI detection/doc (allowed))
+- WARN: lceda-layout-skill/tools/cli_bridge.py:217: 'D:\app' (legacy fallback path in lceda-layout-skill CLI detection/doc (allowed))
+
+## 4. 体积与裁剪评估
+
+- **保留 `easyeda-api`（4.46 MB / 904 文件）**：`references/` 是 API 词典与扩展开发语料，`easyeda-api` 与 `easyeda-official` 均引用；是插件内最大体积来源，但在 15 MB 预算内且被路由表直接引用，未裁剪。
+- **保留 `easyeda-format`（1.90 MB / 750 文件）**：类型索引、JSON Schema、示例与校验脚本是离线 `.eprj3` 构建/校验（`easyeda-eprj3`、`easyeda_format_validate`）的事实依据，删去会使格式能力失效。
+- **保留 `lceda-layout-skill`（0.18 MB / 20 文件）**：体积很小，源目录中并无大体积 `cases` 目录，不构成负担。
+- **保留 `easyeda-project/references/live`（0.71 MB / 52 文件）**：虽为旧 V3/GUI 语料，但被 `easyeda-project/SKILL.md`（practical-schematic-workflows / practical-pcb-workflows / manufacturing-and-bring-up / legacy live-operation）与 `schematic-design`、`pcb-layout`、`hardware-architecture` 的插件内同级路径引用，且正文已标注“Agent 命令仅用于明确选择的旧 V3 路线”；删除会破坏多处引用，故保留。
+- `easyeda-eprj3`（1.40 MB / 132 文件）、`easyeda-cli`、`embedded-skill`、`schematic-design`、`hardware-architecture`、`pcb-layout` 均被路由表/流程引用，完整保留。
+
+## 5. 维护说明
+
+- 新增/删除/修改 skill：同步更新本脚本顶部 `META`（source/purpose/changes），然后运行 `python tmp_skillsearch/skill_curate_check.py` 重新生成本文件并校验；加 `--check` 只校验不写。
+- 脚本退出码：0=无 ERROR（允许 WARN）；1=存在 ERROR。
+- 工具名约定：DSH 内一律 `mcp__easyeda__easyeda_*` / `mcp__easyeda__lcsc_*`；本机无 KiCad CLI、无独立“立创商城 MCP”。

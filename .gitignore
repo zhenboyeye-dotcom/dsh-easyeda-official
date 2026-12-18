@@ -1,0 +1,5 @@
+node_modules/
+debug.log
+*.tgz
+.DS_Store
+Thumbs.db

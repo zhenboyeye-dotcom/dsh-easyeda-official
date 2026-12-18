@@ -1,0 +1,46 @@
+# dsh-easyeda-official bundle patch.
+# Uses the official EasyEDA Pro / JLCEDA Pro desktop built-in CLI (lceda-pro or easyeda-pro).
+# It mounts our MCP server (typed wrappers around the official CLI) and registers the
+# bundled easyeda-official workflow skill. No third-party CLI, daemon or connector is needed.
+- insert:
+    - id: easyeda-official-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: easyeda
+        transport: stdio
+        command: node
+        args:
+          - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-easyeda-official/mcp/server.mjs', baseUrl))"
+        env:
+          EASYEDA_CLI: !!js "process.env.EASYEDA_CLI || ''"
+        toolCallTimeoutMs: 300000
+        startupTimeoutMs: 30000
+        failOnStartupError: false
+
+    - id: easyeda-official-skill-fs
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: easyeda-official
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-easyeda-official/skill', baseUrl))"
+
+    # 立创商城官方 MCP（https://agent.szlcsc.com/mcp）经本地 stdio bridge 接入。
+    # API Key 在调用时从本地凭据文件读取（~/.agents/skills/lcsc-agent/.credentials/lcsc_apikey、
+    # ~/.dsh/secrets/lcsc-api-key，或环境变量 LCSC_API_KEY / LCSC_API_KEY_FILE），
+    # 首次未配置时工具仍列出，调用会返回引导文案；写入 Key 后无需重启即生效。
+    # bridge 永不打印 Key；此处的 `!!js` 仅传递是否设置了环境变量，不读取密钥文件内容。
+    - id: lcsc-official-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: lcsc
+        transport: stdio
+        command: node
+        args:
+          - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-easyeda-official/mcp/lcsc-bridge.mjs', baseUrl))"
+        env:
+          LCSC_API_KEY: !!js "process.env.LCSC_API_KEY || ''"
+          LCSC_API_KEY_FILE: !!js "process.env.LCSC_API_KEY_FILE || ''"
+        toolCallTimeoutMs: 120000
+        startupTimeoutMs: 20000
+        failOnStartupError: false

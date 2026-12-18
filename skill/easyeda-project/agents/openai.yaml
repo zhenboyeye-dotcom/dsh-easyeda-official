@@ -1,0 +1,7 @@
+interface:
+  display_name: "EasyEDA Project"
+  short_description: "Route V4 local or legacy V3 work and verify evidence"
+  default_prompt: "Use $easyeda-project to identify the target and choose V4 local, GUI or legacy V3 access before verifying evidence."
+
+policy:
+  allow_implicit_invocation: true
