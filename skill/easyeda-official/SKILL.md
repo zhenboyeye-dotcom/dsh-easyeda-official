@@ -1,6 +1,6 @@
 ---
 name: easyeda-official
-description: "通过 dsh 的 easyeda MCP 工具调用嘉立创EDA专业版（EasyEDA Pro）桌面客户端内置官方 CLI：会话管理、invoke 编辑器 API、渐进查询 doc、格式校验、原生 DRC、制造文件导出与 BOM 报价；立创商城官方 MCP（mcp__lcsc__*，需 API key，首次自动引导用户输入并本地保存）与免 key 公开接口（lcsc_*）双通道；含选型/采购门禁：优先立创有货且热门器件，无货/停售须停下向客户提问并给淘宝替代，确认后才继续。按工作流门禁完成原理图/PCB 的检查、保存、重载回读与 DRC，并路由到内置原理图/PCB/电源/评审/调试/固件子 skill。适用于真实工程端到端设计与已有工程操作。触发词：嘉立创EDA、EasyEDA Pro、lceda-pro、原理图设计、PCB 布局布线、DRC、ERC、Gerber、BOM、立创商城、LCSC 选型、硬件工程。"
+description: "通过 dsh 的 easyeda MCP 工具调用嘉立创EDA专业版（EasyEDA Pro）桌面客户端内置官方 CLI：会话管理、invoke 编辑器 API、渐进查询 doc、格式校验、原生 DRC、制造文件导出与 BOM 报价；立创商城官方 MCP（mcp__lcsc__*，需 API key，首次自动引导用户输入并本地保存）与免 key 公开接口（lcsc_*）双通道；含选型/采购门禁：优先立创有货且热门器件，无货/停售须停下向客户提问并给淘宝替代，确认后才继续。按工作流门禁完成原理图/PCB 的检查、保存、重载回读与 DRC，并路由到内置原理图/PCB/电源/评审/调试/固件子 skill。0.6.1 起原理图先交逐页分区框+器件归属表再放件，每页必须过 check_sch_rules.py、原生 ERC/DRC 与截图目检三项门。适用于真实工程端到端设计与已有工程操作。触发词：嘉立创EDA、EasyEDA Pro、lceda-pro、原理图设计、PCB 布局布线、DRC、ERC、Gerber、BOM、立创商城、LCSC 选型、硬件工程。"
 license: MIT
 metadata:
   author: dsh-easyeda-official
@@ -98,12 +98,13 @@ MCP `serverName=easyeda`，工具在 DSH 中暴露为 `mcp__easyeda__<name>`；�
 1. **开工核对**：`easyeda_health` → `easyeda_sessions`；确定目标工程/文档；用户会话只读不动。需要新工程时 `easyeda_open`（`headless` 或独立 CLI 会话）。
 2. **先看后改**：`easyeda_doc` 查 API/格式，`easyeda_invoke` 读回工程、当前文档、连接与几何基线；记录版本与快照。
 3. **方案与分页**：需求/电源树走 `hardware-architecture`；分功能页（如 PWR/MCU/IO）与网络命名走 `schematic-design` + `lceda-sch-rules`；离线批量生成走 `easyeda-eprj3` + `easyeda-format`。
-4. **选型与成本（采购门禁）**：先加载 `lcsc-sourcing`；有 Key 时用官方 `mcp__lcsc__*`（`search_components` → `get_component_detail` / `get_component_details_list` → `find_alternatives` → `create_bom` 配单/报价）；无 Key 时引导用户输入 Key，或降级 `mcp__easyeda__lcsc_*` 并标注估算。**任何料号无货/停售/买不到：停下向用户提问（给立创替代 + 淘宝可购候选），确认后才继续**；不得擅自换料或把无货料写进完成版 BOM。BOM 核对走 `bom-reviewer`。
-5. **写入与落盘**：经 `easyeda_invoke` 调用编辑器 API 写入；每次稳定检查点显式保存并拿到 `saved:true`，再重载 fresh readback 对账。
-6. **检查与 DRC**：`easyeda_drc({target:"sch"})` / `easyeda_invoke` 检查；PCB 完成布局/走线/铺铜后 `easyeda_drc({target:"pcb"})`；`passed:false` 必须修复或如实报告。
-7. **导出与报价**：`easyeda_export` 落盘 Gerber/BOM/坐标；`easyeda_bom_quote` 给出实时 BOM 报价与缺料；结构评审走 `schematic-reviewer` / `pcb-implementation-reviewer` / `power-electronics-reviewer` / `embedded-hardware-reviewer`。
-8. **调试与固件交接**：上电/测试点/故障树走 `embedded-debug-agent-matrix`；引脚与代码架构走 `embedded-skill`；日志与波形走 `embedded-log-analyzer` / `oscilloscope-waveform-analyzer`。
-9. **收尾**：交付具体结果、证据（版本、会话 UUID、保存回读、DRC 计数、导出文件、报价）与未覆盖项；清理自己创建的会话（`easyeda_close`），不要退出/关闭用户会话。
+4. **原理图阶段硬门（0.6.1，先图后件）**：进入原理图绘制或重画前，必须在本会话实际加载 `lceda-sch-rules`、`schematic-design` 并读 `references/LESSONS.md` §1（不要凭记忆或旧拷贝）；先交逐页计划——**2–4 个分区框（坐标、标题、框底说明）+ 每框器件归属表（位号 → 服务芯片/引脚 → PCB 贴放）+ 从左到右的信号流**，经用户/设计冻结后才放第一颗器件。禁止先写全脚扇出脚本再套框；禁止把整颗 MCU 的引脚不分功能排成一列等高扇出清单（SCH-WR-05 仅限同功能总线或局部高密接口）。每页收口必须同时过三项：`python skill/lceda-sch-rules/scripts/check_sch_rules.py <该页.esch2>` 0 ERROR、原生 ERC/DRC `passed:true`、截图人工目检（`lceda-sch-rules` §8.2 审图清单，含网络符号朝向：GND 最宽横杠靠锚点、NetPort 箭头背离入线；SCH-NF-10/SCH-AP-11）。缺一不算完成。若 `tools.skill` 加载的是 `~/.agents/skills` 旧拷贝（与插件 `skill/` 内容 hash 不一致），以插件 canonical 文件为准并明确报告，不要静默照旧执行。
+5. **选型与成本（采购门禁）**：先加载 `lcsc-sourcing`；有 Key 时用官方 `mcp__lcsc__*`（`search_components` → `get_component_detail` / `get_component_details_list` → `find_alternatives` → `create_bom` 配单/报价）；无 Key 时引导用户输入 Key，或降级 `mcp__easyeda__lcsc_*` 并标注估算。**任何料号无货/停售/买不到：停下向用户提问（给立创替代 + 淘宝可购候选），确认后才继续**；不得擅自换料或把无货料写进完成版 BOM。BOM 核对走 `bom-reviewer`。
+6. **写入与落盘**：经 `easyeda_invoke` 调用编辑器 API 写入；每次稳定检查点显式保存并拿到 `saved:true`，再重载 fresh readback 对账。
+7. **检查与 DRC**：`easyeda_drc({target:"sch"})` / `easyeda_invoke` 检查；原理图另外必须跑 `check_sch_rules.py` 并逐条清理 WARN（不允许只靠 DRC）；PCB 完成布局/走线/铺铜后 `easyeda_drc({target:"pcb"})`；`passed:false` 必须修复或如实报告。
+8. **导出与报价**：`easyeda_export` 落盘 Gerber/BOM/坐标；`easyeda_bom_quote` 给出实时 BOM 报价与缺料；结构评审走 `schematic-reviewer` / `pcb-implementation-reviewer` / `power-electronics-reviewer` / `embedded-hardware-reviewer`。
+9. **调试与固件交接**：上电/测试点/故障树走 `embedded-debug-agent-matrix`；引脚与代码架构走 `embedded-skill`；日志与波形走 `embedded-log-analyzer` / `oscilloscope-waveform-analyzer`。
+10. **收尾**：交付具体结果、证据（版本、会话 UUID、保存回读、DRC 计数、导出文件、报价）与未覆盖项；清理自己创建的会话（`easyeda_close`），不要退出/关闭用户会话。
 
 ## 工作循环（门禁）
 
@@ -123,7 +124,7 @@ MCP `serverName=easyeda`，工具在 DSH 中暴露为 `mcp__easyeda__<name>`；�
 11. **收尾**：交付具体结果、证据（版本、保存回读、DRC 计数、`easyeda_pcb_metrics` gates、`easyeda_export` 文件列表、`easyeda_bom_quote` 报价与缺料）和未覆盖项；清理自己创建的会话（`easyeda_close`），不要退出/关闭用户会话。
 12. **选型与采购门禁**：器件必须**立创商城有货且热门/主流**（自营/基础库/销量/常见参考设计，并留证据或注明“经验判断”）；BOM 每行给立创编号、库存状态、对应数量档单价与查询时间；**无货/停售/不在售/买不到必须停下向客户提问**，给出立创替代与淘宝可购候选（2~3 个，需用户在淘宝核实），客户确认后才继续——不得擅自替换、不得把无货料当完成品、不得编造链接/库存/价格；API Key 只存本地凭据文件、绝不回显。细则见 `lcsc-sourcing`。
 
-13. **原理图可读性与归属门禁**：原理图是交给用户阅读、给 PCB 布局定位的交付物（用户可能只要原理图、不做 PCB）。去耦/旁路/上拉/下拉/滤波等归属型无源件必须画在所服务芯片同框、紧邻其引脚并用可见导线接入该引脚的电源/信号，块标题/说明写明归属（位号 → 器件与引脚号）与 PCB 贴放位置；禁止集中成与芯片分离的“去耦电容组”孤立块、禁止只挂悬空 flag。细则见 `lceda-sch-rules` SCH-PL-08/13、SCH-BX-10、SCH-AP-08/09 与 `schematic-design`。
+13. **原理图阶段硬门与可读性归属（0.6.1，先图后件）**：进入原理图绘制/重画前必须在当前会话加载 `lceda-sch-rules`、`schematic-design` 并读 `references/LESSONS.md` §1；先交逐页计划 = 2–4 个分区框（坐标、标题、框底说明）+ 每框器件归属表（位号 → 服务芯片/引脚 → PCB 贴放）+ 从左到右的信号流，经用户/设计冻结后才放第一颗器件。禁止先写全脚扇出脚本再套框；不得把整颗 MCU 的引脚不分功能地排成左右两列等长扇出清单（SCH-WR-05 仅限同功能总线或局部高密接口，其余按功能分组、就近外围、短桩接端口）。归属型无源件同页同框、紧邻所服务引脚、用可见导线接成 pin→cap→GND，框说明写清归属（位号 → 器件与引脚号）与 PCB 贴放位置；禁止集中成与芯片分离的“去耦电容组”孤立块、禁止只挂悬空 flag。每页收口三项缺一不可：`python skill/lceda-sch-rules/scripts/check_sch_rules.py <该页.esch2> --json` 0 ERROR（WARN 逐条清零或说明）、原生 ERC/DRC `passed:true`、按 `lceda-sch-rules` §8.2 的截图人工目检（分框、信号流、归属、无重叠、网络符号朝向：GND 宽杠靠锚点/逐级变短、NetPort 箭头背离入线；SCH-NF-10/SCH-AP-11）。细则见 `lceda-sch-rules` SCH-PL-08/13、SCH-BX-10、SCH-WR-05、SCH-AP-08/09/10 与 `schematic-design`。
 14. **重建用户工程的安全门禁**：用户正在编辑器里打开的文件夹工程，禁止跑 `build.js --force` 直接重建（会触发 folder-recover 产生重复 Board/合并损坏）；先让用户关闭或建到 scratch 新目录确认后再写入/打开。**更根本的原则（0.5.0）**：用户要的是"每一步直接落进我打开的工程"——一律用 `easyeda_invoke` 在目标会话里调图元 API 就地增量改（删/建/改 `pcb_Primitive*`），save 后 `.eprj3` 自动落盘；"离线生成 → 整包导入/重建"只在用户明确要求离线构建、或工程尚未被打开时使用。实机踩坑见 `references/LESSONS.md`。
 15. **多会话保护（0.5.0）**：同一 `.eprj3` 工程存在多个 alive 会话时（用户可见窗口 + 自己留下的 headless），工程级工具（`easyeda_drc` / `easyeda_export` / `easyeda_pcb_metrics` / `easyeda_order_pack` / `easyeda_bom_quote`）一律报 `MULTI_SESSION` 并列出关闭命令——不要自行关闭用户窗口，先关自己创建的 headless 会话（`lceda-pro session close --session <id> --destroy` 或 `easyeda_close`），再显式传 `sessionId` 重试；确需并行只读时才用 `EASYEDA_ALLOW_SHARED_PROJECT=1`。
 

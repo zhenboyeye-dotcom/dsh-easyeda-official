@@ -6,7 +6,7 @@ Audits one or more `.esch2` files (or a project directory containing `sch/*/*.es
 against the quantitative `SCH-*` drafting rules defined in `lceda-sch-rules/SKILL.md`.
 
 Usage:
-    python check_sch_rules.py <path_to_project_dir_or_esch2>
+    python check_sch_rules.py <path_to_project_dir_or_esch2> [more paths ...] [--json] [--skip=<name-substring>]...
 """
 
 import collections
@@ -37,6 +37,10 @@ EXPECTED_TITLE_OFFSET = (12.0, -18.0)
 
 EXPECTED_PWR_WIRE_COLOR = "#D90000"
 EXPECTED_PWR_WIRE_WIDTH = 2
+
+# A block description must say which part/pin a local passive belongs to and
+# where it should sit on the PCB (SCH-BX-10).  Hints are intentionally bilingual.
+OWNERSHIP_HINTS = ("归属", "贴放", "就近", "紧贴", "引脚", "pin", "PIN")
 
 
 def parse_v3_docs(path):
@@ -110,6 +114,7 @@ def check_sheet(path):
         if dt == "SYMBOL":
             meta = recs.get(("META", "META"), {})
             pins = {}
+            glyph_points = []
             for (t, rid), d in recs.items():
                 if t == "PIN":
                     pins[rid] = {
@@ -117,10 +122,14 @@ def check_sheet(path):
                         "y": d.get("y", 0),
                         "partId": d.get("partId", ""),
                     }
+                elif t == "POLY":
+                    for pt in d.get("points", []) or []:
+                        glyph_points.append((pt.get("x", 0), pt.get("y", 0)))
             symbols[head["uuid"]] = {
                 "title": meta.get("title", ""),
                 "docType": meta.get("docType"),
                 "pins": pins,
+                "glyph_points": glyph_points,
             }
         elif dt == "SCH_PAGE":
             sch = recs
@@ -192,20 +201,44 @@ def check_sheet(path):
         elif x2 > TITLE_BLOCK_X1 and y1 < SAFE_TITLE_CLEARANCE_Y:
             issues.append(("WARN", "SCH-SH-03", f"Box [{x1},{x2}]x[{y1},{y2}] clearance above title block < 40 (Y1={y1} < {SAFE_TITLE_CLEARANCE_Y})"))
 
-    # 3. Check module titles (SCH-BX-06..08)
+    # 3. Check module titles (SCH-BX-06..08) and block descriptions (SCH-BX-10)
+    #    Only texts anchored at the module-title anchor (+12,-18) are titles.
+    #    Other texts inside a box are notes and must NOT be forced to title style
+    #    (0.6.1 fix: the old checker warned on every ordinary note text).
+    text_entries = []
     for rid, tx in texts:
-        val = tx.get("value", "").strip()
+        val = (tx.get("value") or "").strip()
         if not val:
             continue
         x, y = tx.get("x", 0), tx.get("y", 0)
-        if (tx.get("color") or "").upper() != EXPECTED_TITLE_COLOR or tx.get("fontSize") != EXPECTED_TITLE_SIZE or not tx.get("fontWeight"):
-            issues.append(("WARN", "SCH-BX-06", f"Title '{val[:24]}' style mismatch: color={tx.get('color')} sz={tx.get('fontSize')} bold={tx.get('fontWeight')}"))
-        matched = [b for b in boxes if b[0] <= x <= b[1] and b[2] <= y <= b[3]]
-        if matched:
-            b = matched[0]
-            dx, dy = round(x - b[0], 1), round(y - b[3], 1)
-            if (dx, dy) != EXPECTED_TITLE_OFFSET:
-                issues.append(("WARN", "SCH-BX-07", f"Title '{val[:24]}' offset ({dx:+g},{dy:+g}) != (+12,-18)"))
+        matched = [i for i, b in enumerate(boxes) if b[0] <= x <= b[1] and b[2] <= y <= b[3]]
+        text_entries.append((val, x, y, matched, tx))
+
+    titles_by_box = collections.defaultdict(list)
+    descriptions_by_box = collections.defaultdict(list)
+    for val, x, y, matched, tx in text_entries:
+        title_boxes = set()
+        for bi in matched:
+            b = boxes[bi]
+            if (round(x - b[0], 1), round(y - b[3], 1)) == EXPECTED_TITLE_OFFSET:
+                titles_by_box[bi].append((val, tx))
+                title_boxes.add(bi)
+        # The title itself does not count as the block description: a box with
+        # only a title must still fail SCH-BX-10 (0.6.1).
+        for bi in matched:
+            if bi not in title_boxes:
+                descriptions_by_box[bi].append(val)
+
+    for bi, b in enumerate(boxes):
+        if not titles_by_box[bi]:
+            issues.append(("ERROR", "SCH-BX-06", f"Box [{b[0]},{b[1]}]x[{b[2]},{b[3]}] has no module title anchored at (+12,-18)"))
+        for val, tx in titles_by_box[bi]:
+            if (tx.get("color") or "").upper() != EXPECTED_TITLE_COLOR or tx.get("fontSize") != EXPECTED_TITLE_SIZE or not tx.get("fontWeight"):
+                issues.append(("WARN", "SCH-BX-06", f"Title '{val[:24]}' style mismatch: color={tx.get('color')} sz={tx.get('fontSize')} bold={tx.get('fontWeight')}"))
+        if not descriptions_by_box[bi]:
+            issues.append(("ERROR", "SCH-BX-10", f"Box [{b[0]},{b[1]}]x[{b[2]},{b[3]}] has no description/ownership text; every block needs a sentence below the title"))
+        elif not any(h in "".join(descriptions_by_box[bi]) for h in OWNERSHIP_HINTS):
+            issues.append(("WARN", "SCH-BX-10", f"Box [{b[0]},{b[1]}]x[{b[2]},{b[3]}] description lacks an ownership/placement hint (one of {OWNERSHIP_HINTS})"))
 
     # 4. Check components, mirroring, rotation, attribute visibility, netflags
     part_pin_pts = set()
@@ -213,6 +246,8 @@ def check_sheet(path):
     part_count = 0
     bad_grid_pts = []
     nf_pin_map = collections.defaultdict(list)
+    comp_pins_by_coord = collections.defaultdict(set)
+    ic_pin_pts = {}
 
     for cid, c in comps.items():
         amap = {a["key"]: a for a in comp_attrs[cid] if a.get("key")}
@@ -245,11 +280,17 @@ def check_sheet(path):
                     issues.append(("WARN", "SCH-LB-01", f"Component '{des}' has '{k}' hidden"))
                 if k in ("Device", "Footprint", "Manufacturer Part", "Supplier Part", "Value", "Symbol", "LCSC Part Name") and vv:
                     issues.append(("ERROR", "SCH-LB-02", f"Component '{des}' exposes redundant attribute '{k}' on canvas"))
+            pins_here = []
             for p in sym.get("pins", {}).values():
                 if c.get("partId") and p["partId"] and p["partId"] != c.get("partId"):
                     continue
                 wx, wy = transform_point(p["x"], p["y"], cx, cy, rot, mir)
-                part_pin_pts.add((round(wx, 1), round(wy, 1)))
+                pt = (round(wx, 1), round(wy, 1))
+                part_pin_pts.add(pt)
+                comp_pins_by_coord[pt].add(des)
+                pins_here.append(pt)
+            if re.match(r"^U\d+", des):
+                ic_pin_pts[des] = sorted(set(pins_here))
 
         elif dt in (18, 19):
             sym_t = sym.get("title", "")
@@ -267,12 +308,12 @@ def check_sheet(path):
             if sym_t.startswith("Netport-") and rot in (90, 270):
                 issues.append(("WARN", "SCH-NF-07", f"NetPort '{net_name}' at ({cx},{cy}) rotated {rot}° vertically (risk of text collision) [SCH-AP-03]"))
             p_coords = [transform_point(p["x"], p["y"], cx, cy, rot, mir) for p in sym.get("pins", {}).values()]
-            nf_items.append((net_name, sym_t, cx, cy, rot, p_coords))
+            nf_items.append((net_name, sym_t, cx, cy, rot, mir, p_coords, sym.get("glyph_points") or []))
             for (wx, wy) in p_coords:
                 nf_pin_map[(round(wx, 1), round(wy, 1))].append(net_name)
 
     # Direct NetFlag-on-Pin check (SCH-NF-01)
-    for net_name, sym_t, cx, cy, rot, p_coords in nf_items:
+    for net_name, sym_t, cx, cy, rot, mir, p_coords, glyph_pts in nf_items:
         for (wx, wy) in p_coords:
             if (round(wx, 1), round(wy, 1)) in part_pin_pts:
                 issues.append(("ERROR", "SCH-NF-01", f"NetFlag/Port '{net_name}' ({sym_t}) at ({cx},{cy}) is placed directly on a component pin"))
@@ -283,15 +324,29 @@ def check_sheet(path):
     manual_green = 0
     pwr_uncolored = set()
     wire_oob = 0
+    wire_ends = set()
+    wire_adj = collections.defaultdict(list)
 
     for wid, segs in wire_lines.items():
-        for a in wire_attrs[wid]:
-            if a.get("key") == "NET" and a.get("value"):
-                issues.append(("WARN", "SCH-NF-02", f"Wire {wid} has bare NETLABEL '{a.get('value')}' (prefer NetPort/Power/Ground symbol)"))
+        # 0.6.1 fix: a wire carries several NET attributes (one per bend), most
+        # of them hidden.  Only a *visible* wire NET text is a bare label; warn
+        # once per wire and never for the hidden metadata copies.
+        visible_net_texts = sorted({
+            str(a.get("value")) for a in wire_attrs[wid]
+            if a.get("key") == "NET" and a.get("value") and a.get("valueVisible")
+        })
+        for val in visible_net_texts:
+            issues.append(("WARN", "SCH-NF-02", f"Wire {wid} shows visible bare NETLABEL '{val}' (use a NetPort/Power/Ground symbol instead)"))
         touched_nets = set()
         for s in segs:
             x1, y1, x2, y2 = s.get("startX", 0), s.get("startY", 0), s.get("endX", 0), s.get("endY", 0)
             dx, dy = x2 - x1, y2 - y1
+            e1 = (round(x1, 1), round(y1, 1))
+            e2 = (round(x2, 1), round(y2, 1))
+            wire_ends.add(e1)
+            wire_ends.add(e2)
+            wire_adj[e1].append(e2)
+            wire_adj[e2].append(e1)
             if abs(dx) < 1e-4 and abs(dy) < 1e-4:
                 zero_len += 1
                 continue
@@ -332,6 +387,76 @@ def check_sheet(path):
         issues.append(("WARN", "SCH-WR-02", f"{manual_green} wire segment(s) use manual green '#008800' instead of default null [SCH-AP-05]"))
     if pwr_uncolored:
         issues.append(("WARN", "SCH-WR-01", f"Power net(s) missing '#D90000' width=2 styling: {sorted(pwr_uncolored)} [SCH-AP-04]"))
+
+    # 5b. Every net symbol pin must land on a wire endpoint (not dangle).
+    for (nx, ny), nlist in nf_pin_map.items():
+        if (nx, ny) not in wire_ends:
+            issues.append(("ERROR", "SCH-NF-09", f"Net symbol pin ({'/'.join(sorted(set(nlist)))}) at ({nx},{ny}) is not attached to any wire endpoint (dangling symbol)"))
+
+    # 5b2. Net-symbol glyph orientation (SCH-NF-10 / SCH-AP-11).
+    # A Power/Ground/NetPort glyph is drawn on the far side of its anchor pin.
+    # If the attached wire leaves the anchor towards the glyph centroid, the
+    # symbol is rotated against the wire: its bars / arrow / text sit on the
+    # connection. Real ion-meter defect: five GND flags rot270 and the C1 3V3
+    # port rot180 passed continuity and text-overlap checks but their glyph
+    # covered the line. Using the embedded SYMBOL POLY geometry keeps this
+    # independent of symbol name; symbols with no POLY are skipped.
+    for net_name, sym_t, cx, cy, rot, mir, p_coords, glyph_pts in nf_items:
+        if not glyph_pts:
+            continue
+        gpts = [transform_point(gx, gy, cx, cy, rot, mir) for gx, gy in glyph_pts]
+        gx_mid = (min(p[0] for p in gpts) + max(p[0] for p in gpts)) / 2.0
+        gy_mid = (min(p[1] for p in gpts) + max(p[1] for p in gpts)) / 2.0
+        for (wx, wy) in p_coords:
+            key = (round(wx, 1), round(wy, 1))
+            gvec = (gx_mid - wx, gy_mid - wy)
+            bad = False
+            for (ox, oy) in wire_adj.get(key, ()):
+                dx, dy = ox - wx, oy - wy
+                seglen = math.hypot(dx, dy)
+                if seglen > 1e-6 and (dx * gvec[0] + dy * gvec[1]) / seglen > 0.5:
+                    bad = True
+                    break
+            if bad:
+                issues.append(("ERROR", "SCH-NF-10", f"Net symbol '{net_name}' ({sym_t}) at ({cx:g},{cy:g}) rot={rot}° points into its incoming wire: the glyph overlaps the connection. Rotate it so the body faces away from the wire (ground's widest bar nearest the anchor; port/power arrow and text outward) [SCH-AP-11]"))
+                break
+
+    # 5c. Heuristic red flag for whole-IC flat fanout (SCH-WR-05 / SCH-AP-10).
+    # A pin counts as "net-symbol only" when a wire runs from that pin straight
+    # to a net symbol and reaches no other component pin.  This is advisory: it
+    # catches the all-pins-in-a-column anti-pattern without forbidding local
+    # netports for genuine cross-block signals.
+    wire_point_sets = []
+    for wid, segs in wire_lines.items():
+        pts = set()
+        for s in segs:
+            pts.add((round(s.get("startX", 0), 1), round(s.get("startY", 0), 1)))
+            pts.add((round(s.get("endX", 0), 1), round(s.get("endY", 0), 1)))
+        wire_point_sets.append(pts)
+    nf_pin_coords = set(nf_pin_map)
+    for des, pinpts in sorted(ic_pin_pts.items()):
+        connected = 0
+        netport_only = 0
+        for pt in pinpts:
+            touching = [pts for pts in wire_point_sets if pt in pts]
+            if not touching:
+                continue
+            connected += 1
+            direct = False
+            for pts in touching:
+                if not (pts & nf_pin_coords):
+                    continue
+                other_parts = set()
+                for q in pts:
+                    other_parts.update(owner for owner in comp_pins_by_coord.get(q, ()) if owner != des)
+                if not other_parts:
+                    direct = True
+                    break
+            if direct:
+                netport_only += 1
+        if connected >= 15 and netport_only >= max(12, int(round(connected * 0.6))):
+            issues.append(("WARN", "SCH-WR-05", f"IC '{des}' has {netport_only}/{connected} connected pins wired straight to net symbols (whole-IC flat fanout). Group pins by function; place passives next to the served pin; use net symbols only for cross-block/local named signals [SCH-AP-10]"))
+
     if part_count > 55:
         issues.append(("WARN", "SCH-SH-05", f"High sheet density: {part_count} parts (recommended <= 50 per A4 sheet)"))
 
@@ -345,17 +470,43 @@ def collect_files(target):
 
 
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python check_sch_rules.py <project_dir_or_esch2_file>")
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+    argv = sys.argv[1:]
+    json_out = "--json" in argv
+    skip = []
+    targets = []
+    for a in argv:
+        if a == "--json":
+            continue
+        if a.startswith("--skip="):
+            skip.append(a.split("=", 1)[1])
+            continue
+        if a.startswith("--"):
+            print(f"Unknown option: {a}")
+            sys.exit(2)
+        targets.append(a)
+    if not targets:
+        print("Usage: python check_sch_rules.py <project_dir_or_esch2> [more paths ...] [--json] [--skip=<name-substring>]...")
         sys.exit(2)
 
-    files = collect_files(sys.argv[1])
+    files = []
+    for target in targets:
+        files.extend(collect_files(target))
+    files = sorted(set(files))
+    if skip:
+        files = [f for f in files if not any(s in os.path.basename(f) for s in skip)]
     if not files:
-        print(f"No .esch2 files found under: {sys.argv[1]}")
+        print(f"No .esch2 files found under: {' '.join(targets)}")
         sys.exit(2)
 
     total_err = 0
     total_warn = 0
+    report = []
     for fpath in files:
         sname, issues = check_sheet(fpath)
         errs = [x for x in issues if x[0] == "ERROR"]
@@ -363,12 +514,25 @@ def main():
         total_err += len(errs)
         total_warn += len(warns)
         status = "PASS" if not errs else "FAIL"
-        print(f"[{status}] {sname}: {len(errs)} ERROR(s), {len(warns)} WARN(s)")
-        for sev, rid, msg in issues:
-            print(f"  {sev:5s} [{rid}] {msg}")
+        report.append({
+            "file": fpath,
+            "sheet": sname,
+            "passed": not errs,
+            "errorCount": len(errs),
+            "warnCount": len(warns),
+            "issues": [{"severity": s, "rule": r, "message": m} for s, r, m in issues],
+        })
+        if not json_out:
+            print(f"[{status}] {sname}: {len(errs)} ERROR(s), {len(warns)} WARN(s)")
+            for sev, rid, msg in issues:
+                print(f"  {sev:5s} [{rid}] {msg}")
 
-    print("-" * 60)
-    print(f"SUMMARY: {len(files)} sheet(s) checked | {total_err} ERROR(s), {total_warn} WARN(s)")
+    summary = {"sheets": len(files), "errors": total_err, "warnings": total_warn, "passed": total_err == 0}
+    if json_out:
+        print(json.dumps({"summary": summary, "sheets": report}, ensure_ascii=False, indent=2))
+    else:
+        print("-" * 60)
+        print(f"SUMMARY: {len(files)} sheet(s) checked | {total_err} ERROR(s), {total_warn} WARN(s)")
     sys.exit(1 if total_err > 0 else 0)
 
 

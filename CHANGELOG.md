@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.1 — 2026-12-18
+
+针对「网表连通但人不可读」的二次打回，把原理图可读性/器件归属/先图后件变成硬门：
+
+- `easyeda-official` 主 SKILL 新增原理图阶段硬门（0.6.1，先图后件）：进入/重画原理图前必须实际加载 canonical `lceda-sch-rules`、`schematic-design` 与 `LESSONS §1`；先交逐页 2–4 个分区框（坐标/标题/说明）+ 每框器件归属表（位号→服务芯片/引脚→PCB 贴放）+ 从左到右信号流，冻结后才放第一颗器件。禁止先写全脚扇出脚本再套框；禁止整颗 MCU 所有脚排成等高长清单。每页收口 = checker 0 ERROR + 原生 ERC/DRC passed + 截图人工目检。工作循环新增第 13 条「原理图阶段硬门与可读性归属」（旧 14/15 保持）。
+- `check_sch_rules.py`：多路径、`--json`、`--skip=<name-substring>`、stdout UTF-8；标题只认 anchor=(x1+12,y2−18)，缺标题 ERROR SCH-BX-06；每框必须有至少一条非标题说明（缺 → ERROR SCH-BX-10；无「归属/贴放/就近/紧贴/引脚/pin」提示 → WARN）；wire NET attr 仅 valueVisible=true 告警且每 wire 去重（原 3× 重复/隐藏标签误报从 130 降至 53）；新增悬空 net symbol ERROR SCH-NF-09（原草稿误用与电源/地复用合并冲突的 NF-08，已更正）；新增网络符号朝向 ERROR SCH-NF-10（读取内嵌 SYMBOL 的 POLY bbox 中心与入线方向点积>0.5 报错，覆盖 GND/NetPort；旧 03 页立刻抓 8 处）；新增整颗 IC 全脚直连网络符号启发式 WARN SCH-WR-05（U* connected>=15 且 netport_only>=max(12,round(connected*0.6))）。
+- `lceda-sch-rules`：§0 增加 0.1 开工硬门 / 0.2 三项完成门；重写 SCH-WR-05（仅同功能总线/局部高密接口可等长扇出，禁止整颗 MCU 全脚扇出）；新增反例 SCH-AP-10 / SCH-AP-11（符号朝向压回导线）；§8.2 改为 checker + 原生 ERC/DRC + 人工三项，并新增 `references/VISUAL-REVIEW-CHECKLIST.md`（A1–A13 一眼可读，A1–A6 任一 FAIL=Blocker；B1–B5 归属可追踪；A13 网络符号朝向）。
+- `schematic-design` Step 4/5/6 加入开工硬门、禁全脚扇出、按 checklist 审图、三项完成门（checker JSON errors=0 + ERC/DRC passed + reload 回读/截图）；`LESSONS §1` 记录 2026-12-18 ion-meter 二次打回与根因（旧 skills 拷贝 + 先写 fanout helper + 未先交页计划），并补记符号朝向打回（5 个 GND 270→90、C1 3V3 180→0，anchor/wire 未动，新增 SCH-NF-10）。
+- 新增 `test/check_sch_rules.test.py`（10 项）：覆盖可见 NET 名去重、标题/说明框 ERROR、整颗 IC 全脚直连启发式、悬空网络符号 NF-09、GND/NetPort 朝向 NF-10。
+
 ## 0.6.0 — 2026-12-18
 
 把"靠人盯"的复查变成工具硬门（只从 mechanical.json / 网表可严格推导的才做硬门，启发式只报 advisory）：

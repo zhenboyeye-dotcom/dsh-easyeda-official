@@ -15,6 +15,9 @@
   3. 框标题/说明写清"位号 → 服务器件与引脚号 + PCB 紧贴该脚放置"。
 - 禁止：与芯片分离的"去耦电容组/去耦阵"孤立块、归属不明散件、把去耦件丢到另一页。
 - 原理图是**给用户看的交付物**（用户可能只要原理图不做 PCB），不是只给 netlist/PCB 用。
+- **2026-12-18 二次打回（ion-meter 主控板）**：第一版 `01_MCU核心` 把 ESP32-S3 的 32/32 已用脚左右两列等高直出、只挂网络符号，外围件被拆成上下两条分散的电阻电容行。用户明确打回：整页没有功能框图与摆放说明，只是把网络名整出来，完全没法看，也看不出哪个电阻给谁去哪。根因：① 没有实际加载 canonical `lceda-sch-rules` / `schematic-design`（`tools.skill` 命中的是 `~/.agents/skills` 旧拷贝，旧内容没有 0.6.1 门禁）；② 先写 `icCode` 全脚 fanout helper 再给电路套框，器件按类聚堆；③ 未先交 2–4 分区框坐标 + 标题 + 归属表 + 信号流就放件。修复（0.6.1 硬门）：主 SKILL 的 SCHEMATIC 阶段门 + 0.6.1 `check_sch_rules.py`（每框标题/说明缺失 ERROR、无归属提示 WARN、U* 全脚直连符号 WARN SCH-WR-05）+ `lceda-sch-rules/references/VISUAL-REVIEW-CHECKLIST.md` 人工目检；每页完成 = checker 0 ERROR + 原生 ERC/DRC passed + 截图审图。**先图后件：先页计划 → 框/标题/说明 → 外围件与归属无源紧贴所服务引脚 → 连线**；禁止先写全脚扇出脚本，禁止把大 IC 的引脚不分功能排成两列等高清单。
+
+**2026-12-18 评审补充（符号朝向）**：01_MCU核心 重画后用户仍指出「C1 的那个、C3 的 GND、C5 的 GND」要翻转。复查发现不是 2 个：C1–C5 五颗电容右侧 GND 全是 rot270°（三横杠从宽到窄朝导线里伸），C1 3V3 是唯一 rot180° 反向端口。根因：icCode 把右端 GND=rot270、左端 NetPort=rot180 写死，C1 3V3 为左上避让也用了 rot180；只验证连通/碰撞，没按符号内嵌 POLY 几何看朝向；checker 当时只查连通、原生 DRC 不查视觉朝向，人工审图也漏看。修复：5 个 GND 270→90、C1 3V3 180→0，anchor/wire 未动；新增 SCH-NF-10（POLY bbox 中心与入线向量点积>0.5 即 ERROR）+ SCH-AP-11 + checklist A13；旧页 03 立刻被抓 8 处。**任何通用 fanout helper 必须按入线方向推导符号 rotation，不得写死方向；改完挑左右/上下各一处局部放大目检。**
 
 ## 2. 工程构建与重建
 

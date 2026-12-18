@@ -1,6 +1,6 @@
 # skill/MANIFEST.txt — dsh-easyeda-official 内置 skill 清单
 
-> 24 个 skill，总计 9.59 MB。清单为人工维护的参考文件，新增/修改 skill 时同步更新本文件。
+> 24 个 skill，总计 9.74 MB。清单为人工维护的参考文件，新增/修改 skill 时同步更新本文件。
 
 ## 1. 清单总览
 
@@ -9,7 +9,7 @@
 <!-- SKILL_TABLE_START -->
 | # | skill | 来源 | 用途（一句话） | 体积 |
 | --- | --- | --- | --- | --- |
-| 1 | `easyeda-official` | 插件原有 v0.1.0（重写为 v0.3.0；门禁改编自 zhoushoujianwork/easyeda-agent, MIT） | 总入口：官方 EDA/LCSC 双 MCP 工具表、子 skill 路由表、12 条工作循环门禁（含选型/采购门禁）与真实工程推荐流程。 | 31.0 KB |
+| 1 | `easyeda-official` | 插件原有 v0.1.0（重写为 v0.3.0；门禁改编自 zhoushoujianwork/easyeda-agent, MIT） | 总入口：官方 EDA/LCSC 双 MCP 工具表、子 skill 路由表、15 条工作循环门禁（含选型/采购门禁与 0.6.1 原理图先图后件三项完成门）与真实工程 10 步流程（0.6.1）。 | 31.0 KB |
 | 2 | `eda-fullflow` | 新建（本插件原创） | 端到端资深硬件工程师工作流路由：6 阶段输入/工具/产物/验收判据与阶段间门禁（含选型采购门禁）。 | 21.9 KB |
 | 3 | `lcsc-sourcing` | 新建（本插件原创，v0.3.0） | 立创商城选型与采购门禁：官方 LCSC MCP（mcp__lcsc__*）用法与 API Key 引导、有货+热门优先、无货/停售停下问客户并给淘宝替代、BOM 报价与交付检查清单。 | 9.3 KB |
 | 4 | `lcsc-agent` | ~/.agents/skills\lcsc-agent（官方 zip 安装，v1.0.8） | 立创商城官方采购助手：官方任务卡模板（查询、替代料、规格书问答、BOM 配单、渠道、下单链接、编号转换）与字段口径。 | 312.5 KB |
@@ -40,13 +40,13 @@
 
 | skill | 对原版修改点 |
 | --- | --- |
-| `easyeda-official` | 重写。保留原 11 条门禁并新增第 12 条选型/采购门禁（优先立创有货且热门；无货/停售/买不到必须停下问客户并给淘宝候选，确认后才继续）；新增 16 个 mcp__easyeda__* 工具表、官方立创商城 MCP（mcp__lcsc__*，14 工具）节与 API Key 引导（不手改配置、不重启、不回显 Key）、子 skill 路由表（24 个 skill 全覆盖，含 lcsc-sourcing / lcsc-agent）、真实工程 9 步流程、环境适配备注（无 KiCad CLI、双 LCSC 通道、CLI 路径）；v0.3.0。 |
+| `easyeda-official` | 重写。保留原 11 条门禁并新增第 12 条选型/采购门禁（优先立创有货且热门；无货/停售/买不到必须停下问客户并给淘宝候选，确认后才继续）；新增 16 个 mcp__easyeda__* 工具表、官方立创商城 MCP（mcp__lcsc__*，14 工具）节与 API Key 引导（不手改配置、不重启、不回显 Key）、子 skill 路由表（24 个 skill 全覆盖，含 lcsc-sourcing / lcsc-agent）、真实工程 10 步流程与 0.6.1 原理图先图后件硬门（checker 0ERROR+ERC/DRC passed+截图目检）、环境适配备注（无 KiCad CLI、双 LCSC 通道、CLI 路径）；v0.6.1。 |
 | `eda-fullflow` | 新建。阶段 1 需求/电源树 → 2 分功能页原理图 → 3 器件选型与成本 → 4 PCB 布局布线/层叠阻抗/铺铜/DRC → 5 投板前评审 → 6 调试与固件架构；每阶段给输入、MCP 工具/skill、产物文件、验收判据、常见坑；附阶段间门禁、工具速查、边界风险。v0.3.0 起阶段 3 接入官方 mcp__lcsc__* 与 lcsc-sourcing / lcsc-agent：优先立创有货且热门的料，无货/停售/买不到必须停下向客户提问并给淘宝可购候选，确认后才继续。 |
 | `lcsc-sourcing` | 新建。数据源优先级（官方 MCP > 免 Key 公开接口降级 > 网页补充）；API Key 引导话术与落盘位置（~/.agents/skills/lcsc-agent/.credentials/lcsc_apikey、~/.dsh/secrets/lcsc-api-key、LCSC_API_KEY），收到 Key 只写不回显；选型 6 原则（有货、热门/主流、生命周期、按数量档价格、参数裕量与封装、可采购性交付）；缺货硬门禁（事实 + 方案 A 立创替代 + 方案 B 淘宝候选 + 明确提问，确认后才推进，禁止静默换料/伪造链接库存价格）；BOM 报价字段与检查清单。 |
 | `lcsc-agent` | 拷贝自立创商城官方 `https://agent.szlcsc.com/skills/lcsc-agent.zip`（SKILL.md + examples.md + _meta.json）；仅规则追加：API Key 只保存在用户本地凭据文件、绝不回显/写日志，工具经本插件 `mcp__lcsc__*` 调用；其余正文未改。 |
 | `hardware-architecture` | 仅修正引用路径：live 参考语料改插件内同级 ../easyeda-project/references/live/references/（第 122 行）；正文未改。 |
-| `schematic-design` | 坏引用（旧格式 skill 仓库名）→ easyeda-format（2 处）；live 参考语料路径改插件内同级路径；正文未大改。 |
-| `lceda-sch-rules` | 审核未发现坏引用或缺失工具依赖，原样保留。 |
+| `schematic-design` | 坏引用（旧格式 skill 仓库名）→ easyeda-format（2 处）；live 参考语料路径改插件内同级路径；0.6.1 Step4/5/6 加先图后件开工硬门、禁全脚扇出、按 VISUAL-REVIEW-CHECKLIST 审图、符号朝向 SCH-NF-10、三项完成门。 |
+| `lceda-sch-rules` | 0.6.1：§0 开工/完成硬门、SCH-WR-05 重写（禁整颗 MCU 全脚扇出）、SCH-NF-09 悬空符号 / SCH-NF-10 符号朝向、SCH-AP-10/11 反例、§8.2 三项收口、新增 references/VISUAL-REVIEW-CHECKLIST.md（A1–A13）；check_sch_rules.py 0.6.1 标题/说明/可见 NET 去重/悬空 net symbol/符号朝向（POLY 几何）/全脚扇出检查。 |
 | `easyeda-eprj3` | docs/format-reference.md 5 处旧格式 skill 名 → easyeda-format，标题与 anchor 同步；docs/workflow.md companion 改为插件内 ../easyeda-format；scripts/tools/audit-format.js 注释/usage/描述 3 处改名（--format-skill 仍必填）。 |
 | `easyeda-format` | README.md 安装段改为插件内置版（无需外部下载；validate.js 依赖 ajv/ajv-formats，validate-source.js 零依赖）；类型/格式文档未改。 |
 | `easyeda-project` | SKILL.md 旧工具包名表述改为 easyeda-eprj3 + easyeda-format（并注明不含旧 V3 Agent/daemon 工具）；references/v4-local-workflow.md 旧格式 skill 名 → easyeda-format；live/ 语料保留（见体积评估）。 |

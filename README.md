@@ -14,8 +14,8 @@
 本仓库附带 `cordis.patch.yml`，可作为一个 dsh bundle 安装：
 
 ```powershell
-npm pack                       # 生成 dsh-easyeda-official-0.6.0.tgz（仅 files 白名单内文件）
-dsh plugin --profile desktop add -w <path-to-dsh-easyeda-official-0.6.0.tgz>
+npm pack                       # 生成 dsh-easyeda-official-0.6.1.tgz（仅 files 白名单内文件）
+dsh plugin --profile desktop add -w <path-to-dsh-easyeda-official-0.6.1.tgz>
 ```
 
 ### 其他 MCP 宿主（Claude Code / WorkBuddy / Codex / Cursor 等）
@@ -83,6 +83,14 @@ PLAN → SCHEMATIC → LAYOUT → ROUTE → POUR → REVIEW → EXPORT → ORDER
 - `easyeda_export`（gerber/pickplace）与 `easyeda_order_pack` 强制 metrics `passed:true` 才落盘。
 - 红线：能从 `mechanical.json` / 网表严格推导的才做硬门，启发式只报 advisory。
 
+### 原理图阶段门禁（0.6.1，先图后件）
+
+- 进入/重画原理图前，先读 canonical `lceda-sch-rules`、`schematic-design` 与 `LESSONS §1`；先交逐页 **2–4 个分区框**（坐标/标题/说明）+ **每框器件归属表**（位号 → 服务芯片/引脚 → PCB 贴放）+ 从左到右的信号流，用户/设计冻结后才放第一颗器件。
+- 禁止先写全脚扇出脚本再套框；禁止把整颗 MCU 的所有脚排成等高长清单（`SCH-WR-05` 会告警）。
+- 每页收口三项同时满足：`python skill/lceda-sch-rules/scripts/check_sch_rules.py <工程或.esch2> --json` 的 `errors=0`（WARN 需逐条处理/说明）、原生 ERC/DRC `passed:true`、截图人工目检（`lceda-sch-rules/references/VISUAL-REVIEW-CHECKLIST.md`）。
+- 0.6.1 checker 新增：可见 wire NET 名去重告警（修 3× 重复/隐藏标签误报）、标题/说明框 ERROR SCH-BX-10、悬空 net symbol ERROR SCH-NF-09、符号朝向 ERROR SCH-NF-10（SYMBOL POLY 几何回看：GND 宽杠应朝外、NetPort 箭头应背离入线；见 SCH-AP-11）、整颗 IC 全脚直连启发式 WARN SCH-WR-05、`--json` / `--skip` / 多路径 / UTF-8 输出。
+- 0.6.1 评审补充：`SCH-NF-08` 仍指电源/地复用合并（悬空网络符号更正为 `SCH-NF-09`）；新增 `SCH-NF-10`、`SCH-AP-11` 与审图清单 A13 网络符号朝向；`test/check_sch_rules.test.py` 含 GND/NetPort 朝向回归用例。
+
 ### 立创商城官方 MCP（serverName: `lcsc`，14 个工具，需 API Key）
 
 `mcp/lcsc-bridge.mjs` 以 stdio 代理到官方端点 `https://agent.szlcsc.com/mcp`（`Authorization: Bearer <key>`）。工具：`search_components`、`get_component_detail`、`get_component_details_list`、`find_alternatives`、`get_datasheet_info`、`create_bom` → `get_bom_progress` → `get_bom_page_url`、`match_components`、`convert_product_code`、`get_more_channels`、`search_channel_products`、`get_spot_pre_order_url`、`refresh_permission`。
@@ -126,6 +134,7 @@ node test/mcp-smoke.mjs --full               # 追加 lcsc_part / lcsc_alternati
 node test/mcp-smoke.mjs --full --session <编辑器会话ID> --out <导出目录>
 node test/lcsc-bridge.test.mjs               # 桥接无 Key 场景
 node test/lcsc-bridge.test.mjs --live        # 追加远程 tools/list 与 search_components 实测
+python test/check_sch_rules.test.py           # 0.6.1 原理图门禁 checker 单元/回归（先 py_compile）
 ```
 
 ## 已知限制
