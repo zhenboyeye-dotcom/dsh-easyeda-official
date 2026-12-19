@@ -2814,7 +2814,7 @@ async function callTool(name, input) {
 }
 
 const server = new Server(
-  { name: 'easyeda-official-mcp', version: '0.6.1' },
+  { name: 'easyeda-official-mcp', version: '0.6.2' },
   {
     capabilities: { tools: {} },
     instructions: '使用官方嘉立创EDA专业版（EasyEDA Pro）桌面客户端内置 CLI 操作编辑器。开始前调用 easyeda_health；不得关闭用户会话（origin=user）。编辑前先读回现场，写后 save → reload → 回读 → 原生 DRC。doc 查询必须逐级（search → className → methodName），不要无过滤转储。工程级快捷工具：easyeda_drc（PCB/原理图原生 DRC）、easyeda_pcb_metrics（PCB 几何质量门 + 整件 bbox/丝印/位号 + DFM 工艺档位 + mechanical.json 机械约束，只读，返回 geomHash）、easyeda_pcb_stage（阶段状态机 PLAN→SCHEMATIC→LAYOUT→ROUTE→POUR→REVIEW→EXPORT→ORDER + 写前门禁，0.6.0）、easyeda_export（Gerber/BOM/坐标文件落盘，出口强制 metrics passed）、easyeda_order_pack（三件套 + BOM/坐标交叉核对 + ORDER.md 下单包，出口强制 metrics passed）、easyeda_bom_quote（工程 BOM → 立创商城询价）；器件查询：lcsc_search / lcsc_part / lcsc_bom_quote / lcsc_alternatives（无需 API key；国内源受限时自动降级国际源，currency 恒为 CNY，source="lcsc-intl" 时为 USD 折算估算并标 estimatedCny）。同一工程存在多个运行中会话时工程级工具会报 MULTI_SESSION 拒绝写入（.eprj3 双向同步，多写会损坏工程），须先关闭多余 headless 会话并用显式 sessionId；导出目录可用 outDir 或 EASYEDA_EXPORT_DIR 指定。布线阶段先 easyeda_pcb_stage({action:"set",stage:"ROUTE"})：之后每次写 easyeda_invoke 都要求现场几何 hash 与 metrics 检查点一致且 layout 组门禁通过，否则被拒（ok:false, blocked:true）。',

@@ -16,6 +16,7 @@ import math
 import os
 import re
 import sys
+import unicodedata
 
 TITLE_BLOCK_X1 = 460.0
 TITLE_BLOCK_Y2 = 190.0
@@ -100,6 +101,76 @@ def is_power_net(name):
     if u.startswith("ADC_"):
         return False
     return any(tok in u for tok in POWER_NET_HINTS)
+
+
+TEXT_WIDTH_SAFETY = 0.82  # measured rendered/estimated ratios on live previews: 0.79..0.89
+
+
+def estimate_text_width(value, fs):
+    """Approximate the rendered width of horizontal schematic text in data units.
+
+    Used only for the human-review-style SCH-LB-11 overlap screen; it is
+    deliberately conservative (never used for electrical connectivity).  The
+    live EasyEDA preview is still the final authority for visual acceptance.
+    """
+    w = 0.0
+    for ch in str(value or ""):
+        if ch in "\r\n":
+            continue
+        if unicodedata.east_asian_width(ch) in ("W", "F"):
+            w += fs
+        elif ch == " ":
+            w += 0.33 * fs
+        elif ch in "ilI1.,:;!|'":
+            w += 0.35 * fs
+        elif ch.isupper() or ch.isdigit():
+            w += 0.66 * fs
+        else:
+            w += 0.58 * fs
+    return w
+
+
+def text_bbox(x, y, value, fs, align=None, rotation=0, *, text_note=False):
+    """Return an approximate axis-aligned bbox (x0,y0,x1,y1) of visible text.
+
+    Schematic Y grows upward.  Component attributes with align=None were
+    measured on the 01_MCU live preview: they are left-middle anchored at (x,y).
+    Notes use LEFT_BOTTOM with their baseline at y (box extends upward).
+    """
+    fs = float(fs or 7.0)
+    lines = str(value or "").splitlines() or [""]
+    # EasyEDA renders text a little tighter than the raw glyph table.  Live
+    # 1600px preview measurements gave actual/estimated ratios of 0.79..0.89
+    # (fontSize 8 and 12 notes), so shrink the estimate before comparing.  This
+    # keeps SCH-LB-11 from false-firing on adjacent title/note columns.
+    w = max(estimate_text_width(line, fs) for line in lines) * TEXT_WIDTH_SAFETY
+    h = fs * (1.08 if text_note else 1.15) * max(1, len(lines))
+    x, y = float(x), float(y)
+    al = (align or ("LEFT_BOTTOM" if text_note else "LEFT_MIDDLE")).upper()
+    if "RIGHT" in al:
+        x0, x1 = x - w, x
+    elif "CENTER" in al:
+        x0, x1 = x - w / 2.0, x + w / 2.0
+    else:
+        x0, x1 = x, x + w
+    if "BOTTOM" in al:
+        y0, y1 = y, y + h
+    elif "TOP" in al:
+        y0, y1 = y - h, y
+    else:
+        y0, y1 = y - h / 2.0, y + h / 2.0
+    if int(round((rotation or 0) % 180)) == 90:
+        cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+        hw, hh = (x1 - x0) / 2.0, (y1 - y0) / 2.0
+        x0, x1, y0, y1 = cx - hh, cx + hh, cy - hw, cy + hw
+    return (x0, y0, x1, y1)
+
+
+def boxes_overlap_strict(a, b, min_dx=1.5, min_dy=1.5):
+    """True when two approximate bboxes overlap by more than a hairline."""
+    dx = min(a[2], b[2]) - max(a[0], b[0])
+    dy = min(a[3], b[3]) - max(a[1], b[1])
+    return dx > min_dx and dy > min_dy
 
 
 def check_sheet(path):
@@ -248,6 +319,7 @@ def check_sheet(path):
     nf_pin_map = collections.defaultdict(list)
     comp_pins_by_coord = collections.defaultdict(set)
     ic_pin_pts = {}
+    two_pin_parts = []
 
     for cid, c in comps.items():
         amap = {a["key"]: a for a in comp_attrs[cid] if a.get("key")}
@@ -291,6 +363,8 @@ def check_sheet(path):
                 pins_here.append(pt)
             if re.match(r"^U\d+", des):
                 ic_pin_pts[des] = sorted(set(pins_here))
+            if len(pins_here) == 2:
+                two_pin_parts.append({"des": des, "x": cx, "y": cy, "pins": tuple(pins_here)})
 
         elif dt in (18, 19):
             sym_t = sym.get("title", "")
@@ -459,6 +533,99 @@ def check_sheet(path):
 
     if part_count > 55:
         issues.append(("WARN", "SCH-SH-05", f"High sheet density: {part_count} parts (recommended <= 50 per A4 sheet)"))
+
+    # 5d. Human-style shared rails (0.6.2, SCH-WR-11 / SCH-AP-12).
+    # Two or more 2-pin parts in the same block that carry the same unordered
+    # net pair are one parallel group.  In a human schematic they share a rail
+    # and one net symbol (the approved C1/C2 ladder), instead of each part
+    # getting its own separate 3V3/GND symbols.  We prove the difference with
+    # wire connectivity: if all members see the same union-find roots for both
+    # nets they are genuinely bus-wired; otherwise the checker emits ERROR.
+    uf_parent = {}
+
+    def uf_find(p):
+        uf_parent.setdefault(p, p)
+        while uf_parent[p] != p:
+            uf_parent[p] = uf_parent[uf_parent[p]]
+            p = uf_parent[p]
+        return p
+
+    def uf_union(a, b):
+        ra, rb = uf_find(a), uf_find(b)
+        if ra != rb:
+            uf_parent[rb] = ra
+
+    seg_geom = []
+    for wid, segs in wire_lines.items():
+        wpts = []
+        for s in segs:
+            x1, y1, x2, y2 = s.get("startX", 0), s.get("startY", 0), s.get("endX", 0), s.get("endY", 0)
+            a = (round(x1, 1), round(y1, 1))
+            b = (round(x2, 1), round(y2, 1))
+            wpts.append(a)
+            wpts.append(b)
+            seg_geom.append((x1, y1, x2, y2))
+            uf_union(a, b)
+        for q in wpts[1:]:
+            uf_union(wpts[0], q)
+    for q in set(wire_ends) | set(part_pin_pts) | set(nf_pin_map):
+        uf_find(q)
+        for x1, y1, x2, y2 in seg_geom:
+            if point_on_seg(q[0], q[1], x1, y1, x2, y2):
+                uf_union(q, (round(x1, 1), round(y1, 1)))
+    root_names = collections.defaultdict(set)
+    for (nx, ny), nlist in nf_pin_map.items():
+        root_names[uf_find((round(nx, 1), round(ny, 1)))].update(nlist)
+    parallel_groups = collections.defaultdict(list)
+    for p in two_pin_parts:
+        a, b = p["pins"]
+        na = root_names.get(uf_find(a), set())
+        nb = root_names.get(uf_find(b), set())
+        if len(na) != 1 or len(nb) != 1 or na == nb:
+            continue
+        pair = tuple(sorted((next(iter(na)), next(iter(nb)))))
+        bi = next((i for i, bx in enumerate(boxes) if bx[0] <= p["x"] <= bx[1] and bx[2] <= p["y"] <= bx[3]), None)
+        if bi is None:
+            continue
+        sig = tuple(sorted((uf_find(a), uf_find(b))))
+        parallel_groups[(bi, pair)].append((p["des"], sig))
+    for (bi, pair), members in sorted(parallel_groups.items()):
+        if len(members) < 2:
+            continue
+        sigs = {sig for _, sig in members}
+        if len(sigs) > 1:
+            names = ", ".join(des for des, _ in members)
+            bx = boxes[bi]
+            issues.append(("ERROR", "SCH-WR-11",
+                f"Parallel 2-pin parts in box [{bx[0]},{bx[1]}]x[{bx[2]},{bx[3]}] share net pair {pair} but are not bus-wired: {names}. Tie them on shared rails with one net symbol per rail (ladder), not one symbol per part [SCH-AP-12]"))
+
+    # 5e. Visible label collision screen (0.6.2, SCH-LB-11 / SCH-AP-13).
+    # Text metrics are an approximation measured against the live 900px/A4
+    # preview.  Only clearly overlapping boxes (dx>1.5 and dy>1.5 data units)
+    # are flagged; the rendered preview and VISUAL-REVIEW-CHECKLIST stay final.
+    text_items = []
+    for cid in comps:
+        for a in comp_attrs[cid]:
+            if a.get("valueVisible") is True and a.get("key") != "NO_CONNECT" and str(a.get("value") or "").strip():
+                if a.get("x") is not None and a.get("y") is not None:
+                    text_items.append((str(a.get("value")), text_bbox(a.get("x"), a.get("y"), a.get("value"), a.get("fontSize"), a.get("align"), a.get("rotation")), "ATTR"))
+    for wid, aa in wire_attrs.items():
+        for a in aa:
+            if a.get("valueVisible") is True and str(a.get("value") or "").strip() and a.get("x") is not None:
+                text_items.append((str(a.get("value")), text_bbox(a.get("x"), a.get("y"), a.get("value"), a.get("fontSize"), a.get("align"), a.get("rotation")), "ATTR"))
+    for rid, tx in texts:
+        if str(tx.get("value") or "").strip():
+            text_items.append((str(tx.get("value")), text_bbox(tx.get("x", 0), tx.get("y", 0), tx.get("value"), tx.get("fontSize") or 8, tx.get("align") or "LEFT_BOTTOM", tx.get("rotation", 0), text_note=True), "TEXT"))
+    collisions = []
+    for i in range(len(text_items)):
+        for j in range(i + 1, len(text_items)):
+            if boxes_overlap_strict(text_items[i][1], text_items[j][1]):
+                collisions.append((text_items[i], text_items[j]))
+    for a, b in collisions[:12]:
+        issues.append(("ERROR", "SCH-LB-11",
+            f"Visible text overlap (approx bbox): {a[0][:36]!r} {tuple(round(v, 1) for v in a[1])} vs {b[0][:36]!r} {tuple(round(v, 1) for v in b[1])}. Move the labels apart / shorten notes; verify in a 1600px preview [SCH-AP-13]"))
+    if len(collisions) > 12:
+        issues.append(("ERROR", "SCH-LB-11", f"{len(collisions) - 12} more visible-text overlaps (approx bbox); fix the root layout [SCH-AP-13]"))
 
     return sname, issues
 

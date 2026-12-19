@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Smoke test for easyeda-official-mcp 0.6.1.
+ * Smoke test for easyeda-official-mcp 0.6.2.
  *
  * Starts mcp/server.mjs over stdio with the official MCP SDK client and checks:
  *   1. tools/list: 19 tools registered (9 legacy + 4 lcsc_* + 3 project-level + 3 gate/stage/order)
@@ -309,7 +309,7 @@ const summary = {
 if (opt.json) {
   console.log(JSON.stringify(summary, null, 2))
 } else {
-  console.log('easyeda-official-mcp smoke test (v0.6.1 / plugin 0.6.1)')
+  console.log('easyeda-official-mcp smoke test (v0.6.2 / plugin 0.6.2)')
   console.log('server: ' + serverPath)
   if (tools.length) console.log('tools (' + tools.length + '): ' + tools.map((t) => t.name).join(', '))
   console.log('')

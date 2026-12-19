@@ -161,6 +161,74 @@ def _rules(issues):
     return [rule for _, rule, _ in issues]
 
 
+def _parallel_lines(shared_rails):
+    """Add a second resistor to _good_lines, optionally on shared rails.
+
+    R1 sits at (400,450) on SIG_A/SIG_B.  R2 at (400,400) has the same net
+    pair.  With shared_rails the two 2-pin parts are joined by vertical rail
+    wires (the approved C1/C2 ladder) and share the existing net symbols.
+    Otherwise R2 gets its own SIG_A/SIG_B netports: electrically identical but
+    the opposite of the human-readable shared-rail style.
+    """
+    lines = _good_lines()
+    lines += [
+        _rec("COMPONENT", "r2", {"x": 400, "y": 400, "rotation": 0}),
+        _rec("ATTR", "r2_des", {"parentId": "r2", "key": "Designator", "value": "R2", "valueVisible": True}),
+        _rec("ATTR", "r2_name", {"parentId": "r2", "key": "Name", "value": "10k", "valueVisible": True}),
+        _rec("ATTR", "r2_sym", {"parentId": "r2", "key": "Symbol", "value": "sym_r", "valueVisible": False}),
+    ]
+    if shared_rails:
+        lines += [
+            _rec("WIRE", "w3", {"lineGroup": "w3"}),
+            _rec("LINE", "l3", {"lineGroup": "w3", "startX": 390, "startY": 400, "endX": 390, "endY": 450, "strokeWidth": 1}),
+            _rec("WIRE", "w4", {"lineGroup": "w4"}),
+            _rec("LINE", "l4", {"lineGroup": "w4", "startX": 410, "startY": 400, "endX": 410, "endY": 450, "strokeWidth": 1}),
+        ]
+    else:
+        lines += [
+            _rec("COMPONENT", "np_c", {"x": 360, "y": 400, "rotation": 180}),
+            _rec("ATTR", "np_c_net", {"parentId": "np_c", "key": "Net", "value": "SIG_A", "valueVisible": False}),
+            _rec("ATTR", "np_c_sym", {"parentId": "np_c", "key": "Symbol", "value": "sym_np", "valueVisible": False}),
+            _rec("COMPONENT", "np_d", {"x": 440, "y": 400, "rotation": 0}),
+            _rec("ATTR", "np_d_net", {"parentId": "np_d", "key": "Net", "value": "SIG_B", "valueVisible": False}),
+            _rec("ATTR", "np_d_sym", {"parentId": "np_d", "key": "Symbol", "value": "sym_np", "valueVisible": False}),
+            _rec("WIRE", "w3", {"lineGroup": "w3"}),
+            _rec("LINE", "l3", {"lineGroup": "w3", "startX": 390, "startY": 400, "endX": 360, "endY": 400, "strokeWidth": 1}),
+            _rec("WIRE", "w4", {"lineGroup": "w4"}),
+            _rec("LINE", "l4", {"lineGroup": "w4", "startX": 410, "startY": 400, "endX": 440, "endY": 400, "strokeWidth": 1}),
+        ]
+    return lines
+
+
+def _long_title_adjacent_note_lines():
+    """Long 12pt title plus a note in the next column on the same band.
+
+    Mirrors 01_MCU: the earlier unscaled glyph estimate falsely collided these.
+    """
+    lines = []
+    for rec in _good_lines():
+        if rec.startswith('{"type": "TEXT", "id": "t1"'):
+            rec = _rec("TEXT", "t1", {
+                "value": "A  ESP32-S3 主控核心：去耦 / 复位 / 启动 / 按键 / I2C 上拉",
+                "x": 112, "y": 582, "color": "#1F4E79", "fontSize": 12, "fontWeight": True,
+            })
+        lines.append(rec)
+    lines.append(_rec("TEXT", "d2", {
+        "value": "归属：本框器件贴放 U1 引脚，PCB 就近布局。",
+        "x": 430, "y": 582, "color": "#333333", "fontSize": 9,
+    }))
+    return lines
+
+
+def _overlap_lines():
+    lines = _good_lines()
+    lines.append(_rec("TEXT", "d2", {
+        "value": "这块说明文字故意压住第一行说明文字", "x": 116, "y": 560,
+        "color": "#333333", "fontSize": 9,
+    }))
+    return lines
+
+
 class CheckSchRulesTest(unittest.TestCase):
     def _check(self, lines):
         with tempfile.TemporaryDirectory() as td:
@@ -212,6 +280,26 @@ class CheckSchRulesTest(unittest.TestCase):
     def test_below_fanout_threshold_is_quiet(self):
         issues = self._check(_fanout_lines(14))
         self.assertNotIn("SCH-WR-05", _rules(issues))
+        self.assertEqual([], [r for s, r, _ in issues if s == "ERROR"])
+
+    def test_parallel_parts_with_separate_symbols_error(self):
+        issues = self._check(_parallel_lines(shared_rails=False))
+        wr11 = [m for _, r, m in issues if r == "SCH-WR-11"]
+        self.assertEqual(1, len(wr11))
+        self.assertIn("R1, R2", wr11[0])
+
+    def test_parallel_parts_on_shared_rails_are_clean(self):
+        issues = self._check(_parallel_lines(shared_rails=True))
+        self.assertNotIn("SCH-WR-11", _rules(issues))
+        self.assertEqual([], [r for s, r, _ in issues if s == "ERROR"])
+
+    def test_visible_text_overlap_errors(self):
+        issues = self._check(_overlap_lines())
+        self.assertEqual(1, _rules(issues).count("SCH-LB-11"))
+
+    def test_long_title_adjacent_note_is_not_a_false_overlap(self):
+        issues = self._check(_long_title_adjacent_note_lines())
+        self.assertNotIn("SCH-LB-11", _rules(issues))
         self.assertEqual([], [r for s, r, _ in issues if s == "ERROR"])
 
 

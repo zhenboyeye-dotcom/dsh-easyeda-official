@@ -73,6 +73,8 @@ description: >-
 
 > **0.6.1 开工硬门（先图后件）**：画第一颗器件前，必须先提交逐页计划：2–4 个分区框（坐标、标题、框底说明）+ 每框器件归属表（位号 → 服务芯片/引脚 → PCB 贴放）+ 从左到右的信号流，经用户/设计冻结。先画图框/分区框/标题/说明，再摆外围与归属型无源件，最后才连线。禁止先写整颗 MCU 的全脚扇出脚本再套框；禁止把大 IC 的引脚不分功能排成左右两列等长扇出清单（仅同功能总线/局部高密接口允许等长扇出，见 `lceda-sch-rules` SCH-WR-05）。
 
+> **0.6.2 人类画法硬门**：同框内共享同一对网络的 ≥2 个二脚并联件（如多颗去耦电容都跨 3V3/GND）必须共轨直连：共用一条电源轨和一条地轨，每轨 1 个网络符号，各件以 T 节点垂直接入；禁止每颗电容各自挂一对端口/地符（SCH-WR-11/SCH-AP-12）。可见文字（位号、Name、可见网络名、TEXT 注释）不得相交（SCH-LB-11/SCH-AP-13，checker 以估算 bbox 判 ERROR）。
+
 连接规则：
 
 - 每根导线必须真正落在电气引脚或节点上，不能把视觉接触当成连接。
@@ -99,7 +101,7 @@ description: >-
 
 - 所有电源脚、地脚、裸露焊盘和参考脚的连接与电压域。
 - 每个IC电源脚附近的去耦和完整的 pin→cap→GND 高频回路；储能电容与负载阶跃相匹配。
-- 交付可读性与归属：每个去耦/旁路/上拉/RC 件从图上能否直接看出服务对象与贴放位置；块标题/说明是否写清归属；是否存在与芯片分离的“去耦电容组”。交付前按 `lceda-sch-rules/references/VISUAL-REVIEW-CHECKLIST.md` 逐项打勾：整页分框与信号流、每颗归属型件的位号→服务脚→贴放、pin→cap→GND 回路、是否存在整列全脚扇出、重叠/压字。
+- 交付可读性与归属：每个去耦/旁路/上拉/RC 件从图上能否直接看出服务对象与贴放位置；块标题/说明是否写清归属；是否存在与芯片分离的“去耦电容组”。交付前按 `lceda-sch-rules/references/VISUAL-REVIEW-CHECKLIST.md` 逐项打勾：整页分框与信号流、每颗归属型件的位号→服务脚→贴放、pin→cap→GND 回路、是否存在整列全脚扇出、重叠/压字、同框同网并联件是否共轨（A14）、可见文字是否重叠（A15）。
 - 上电时序、EN/PG、复位、BOOT/strap、下载和救援路径。
 - UART/SPI/I2C/USB/CAN/RS485等接口的方向、电平、上拉、端接、收发器和保护。
 - 模拟参考、偏置、输入保护、滤波以及数字噪声耦合路径。
@@ -114,10 +116,10 @@ description: >-
 
 在可用条件下执行 ERC/DRC、网表/连接检查、封装关联检查和视觉检查。EasyEDA 工程由 `easyeda-project` 按已选路线取得新鲜文件／接口读回与原生检查结果，再用 quality-gates 完成证据闭环；格式校验不能替代网表或电气检查。
 
-**0.6.1 原理图完成门（缺一不可）**：
-1. `python skill/lceda-sch-rules/scripts/check_sch_rules.py <该页.esch2> --json` → `summary.errors == 0`、`passed == true`；WARN 逐条清零或写明豁免原因（如中文页名 `SCH-SH-04`）。
+**0.6.1 起原理图完成门（0.6.2 增补，缺一不可）**：
+1. `python skill/lceda-sch-rules/scripts/check_sch_rules.py <该页.esch2> --json` → `summary.errors == 0`、`passed == true`；WARN 逐条清零或写明豁免原因（如中文页名 `SCH-SH-04`）；0.6.2 的 `SCH-WR-11`、`SCH-LB-11` 均按 ERROR 处理。
 2. 原生 ERC/DRC `passed:true`，save→reload→fresh readback（`saved:true`）。
-3. 最新截图按 `lceda-sch-rules/references/VISUAL-REVIEW-CHECKLIST.md` 人工审图；A1–A6 任一 FAIL 即打回（A13 符号朝向也须 PASS；SCH-NF-10/SCH-AP-11），附局部放大证据。
+3. 最新截图按 `lceda-sch-rules/references/VISUAL-REVIEW-CHECKLIST.md` 人工审图；A1–A6、A14、A15 任一 FAIL 即打回（A13 符号朝向、A14 共轨、A15 可见文字不重叠也须 PASS；SCH-NF-10/SCH-AP-11、SCH-WR-11/SCH-AP-12、SCH-LB-11/SCH-AP-13），附局部放大证据。
 脚本通过不是充分条件；三项都有证据方可宣布该页完成。
 
 若任务要求仿真，建立独立仿真图页，确认当前版本、引擎与模型兼容，明确仿真

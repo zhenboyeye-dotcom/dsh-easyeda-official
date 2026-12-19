@@ -6,6 +6,7 @@ description: >-
   orthogonal wiring, semantic power-wire color/width coding, net-port/ground symbol
   conventions, attribute visibility hygiene, naming/designator numbering, and
   automated `.esch2` review checklist for EasyEDA Pro / 嘉立创EDA专业版.
+  Includes 0.6.2 shared-rail and visible-text-overlap checks.
   Use when drawing, refactoring, reviewing, or programmatically generating EasyEDA /
   嘉立创EDA schematics (via easyeda-api or `.esch2` source) to enforce clean,
   consistent, readable schematic layout and drafting conventions.
@@ -24,7 +25,7 @@ description: >-
 
 - **画新原理图 / 程序化出图**：严格按 **§0 四步闭环**执行，所有图框、分区框、标题、线色线宽、网络符号与属性位姿直接套用 §1–§6 量化参数，绝不自由发挥配色、字号或斜线。
 - **整理 / 美化既有原理图**：按 §2–§6 逐项归一化（补齐分区框与编号标题、统一电源红粗线、清理贴脚标签、隐藏冗余属性、对齐栅格与并排节距）。
-- **原理图规范审查 / 验收**：直接运行配套脚本 [`scripts/check_sch_rules.py`](./scripts/check_sch_rules.py) 对 `.esch2` 自动体检，并对照 §7 反例库清零全部违例；报告问题时直接引用规则编号（如 `SCH-SH-03`、`SCH-BX-02`、`SCH-WR-01`、`SCH-NF-01`、`SCH-LB-01`）。
+- **原理图规范审查 / 验收**：直接运行配套脚本 [`scripts/check_sch_rules.py`](./scripts/check_sch_rules.py) 对 `.esch2` 自动体检，并对照 §7 反例库清零全部违例；报告问题时直接引用规则编号（如 `SCH-SH-03`、`SCH-BX-02`、`SCH-WR-01`、`SCH-NF-01`、`SCH-LB-01`、`SCH-WR-11`、`SCH-LB-11`）。
 
 ---
 
@@ -35,6 +36,8 @@ description: >-
 **0.1 开工硬门（0.6.1，先图后件）**：动第一颗器件/第一条导线前，必须先提交逐页计划：① 2–4 个分区框坐标、标题与框底说明；② 每框器件归属表（位号 → 服务芯片/引脚 → PCB 贴放）；③ 从左到右的信号流。计划经用户或设计冻结后才进入 Phase 1。禁止先写整颗 MCU/大 IC 的全脚扇出脚本再套框。
 
 **0.2 每页完成门（0.6.1，三项缺一不可）**：Phase 4 收口必须同时通过：① `check_sch_rules.py` 0 ERROR（WARN 逐条清零或说明）；② 原生 ERC/DRC `passed:true`；③ 截图人工目检（按 §8.2 的审图清单逐项记录）。只通过 ERC/DRC 或只过脚本都不算完成。
+
+**0.3 人类画法硬门（0.6.2）**：同框内共享同一对网络的 ≥2 个二脚并联件（例如多颗去耦电容都跨 3V3/GND）必须共轨直连：共用一条电源轨和一条地轨，每轨用 1 个网络符号（电源端/地符），各器件用垂直短线经 T 节点接入；禁止每个器件各自挂一对端口/GND。checker 对同框、同无序网对、但连通分量不同的二脚件报 ERROR `SCH-WR-11`（反例 `SCH-AP-12`）。所有可见文字（Designator、Name、可见 wire NET 名、TEXT 注释）不得相交；checker 以估算 bbox 报 ERROR `SCH-LB-11`，以最新 1600 截图放大目检为准（`SCH-AP-13`）。
 
 每张图页必须按以下 4 阶段闭环完成：
 
@@ -128,6 +131,7 @@ description: >-
 | SCH-WR-08 | **平行总线间距** | 多根相邻并行导线（如数据/控制/三相线）保持 **`10`**（100 mil，最小 `5`）等距并行，拐点阶梯齐整、不贴边擦线 |
 | SCH-WR-09 | **禁止零长度与重叠冗余段** | 同一导线内不许留长度为 `0` 的碎片段、共线折返重叠段或穿过多引脚符号本体的导线 |
 | SCH-WR-10 | **母线与地线成轨走直线** | 同一模块内并联器件的顶部电源线与底部地线各拉成一根贯通水平直线，再垂直向下/向上接入各器件引脚，不走锯齿折线 |
+| SCH-WR-11 | **并联同网二脚件必须共轨直连（0.6.2）** | 同一分区框内 ≥2 个二脚件若共享同一对无序网络（如 3V3 与 GND），必须共轨直连：共享电源轨/地轨，每轨一个网络符号，各器件以 T 节点接入；不得每个器件各自挂一对端口/地符（“翅膀式”）。checker 用 wire+net symbol+pin 的 union-find：同框同网对零件连通分量不同 → ERROR `SCH-WR-11`；参考反例 `SCH-AP-12` |
 
 ---
 
@@ -172,6 +176,7 @@ description: >-
 |---|---|---|
 | SCH-LB-03 | **两行文字字号一致** | 常规器件用默认字号；密集小无源件（如批量 `100nF` 去耦电容、紧凑保护件）可统一缩小为 **`fontSize = 6.75`**，同一模块内同类器件字号保持统一 |
 | SCH-LB-04 | **零压线零重叠** | `Designator` 与 `Name` 不得压在导线、符号边框、引脚号或其他器件文字上 |
+| SCH-LB-11 | **可见文字不得相交（0.6.2）** | Designator/Name、可见 wire NET 名、TEXT 注释之间不得两两重叠（估算 bbox 的 dx>1.5 且 dy>1.5 → ERROR）。checker 用 `TEXT_WIDTH_SAFETY=0.82` 的文本 bbox；最终仍须 1600 截图放大目检；不要为躲检查而隐藏必要属性 |
 
 ### 6.3 位号编号、网络命名与精简值书写
 
@@ -187,7 +192,7 @@ description: >-
 
 ## 7 反例拦截库（实测瑕疵防复现，命中即打回）
 
-以下 11 条均是从实板工程中直接抓出的真实画图瑕疵——AI 学习原图时最容易照抄这些坏习惯，出图/审查时必须一票拦截：
+以下 13 条均是从实板工程中直接抓出的真实画图瑕疵——AI 学习原图时最容易照抄这些坏习惯，出图/审查时必须一票拦截：
 
 | 编号 | 反例现象 | 违反规则 | 必须改成 |
 |---|---|---|---|
@@ -202,6 +207,8 @@ description: >-
 | SCH-AP-09 | **关键无源件/分区框无归属说明**（只写“3V3 去耦电容组”，不写归属位号与引脚号） | `SCH-PL-13`、`SCH-BX-10` | 块标题与说明写明为哪个芯片哪只脚去耦、PCB 紧贴哪个引脚放置；归属型无源件旁亦须可读归属 |
 | SCH-AP-10 | **整颗 MCU 全部引脚不分功能排成左右两列等高扇出清单，只给网表不给外围**（用户 2026-12-18 打回；旧 SCH-WR-05 措辞曾误导此画法） | `SCH-WR-05`、`SCH-PL-08`、`SCH-PL-13` | 先按功能画 2–4 区、外围与归属型无源件紧邻所服务引脚；只对同功能总线局部等长扇出，其余分组短桩接端口；checker 报 WARN SCH-WR-05 时须重排后复检 |
 | SCH-AP-11 | **网络符号朝向压回导线**：右侧 GND 用 `rot270°` 时横杠从宽到窄朝导线里伸；左侧 NetPort 用 `rot0°` 时箭头朝右顶回导线（2026-12-18 01_MCU 评审：用户点出 C1 的 3V3 与 C3/C5 的 GND，复查发现 C1–C5 五个 GND 全反） | `SCH-NF-10`、`SCH-NF-06`、`SCH-NF-04` | 按入线方向旋转符号：挂在导线右端的地符用 `rot90°`（最宽横杠靠锚点、逐级变短向外），挂在导线左端的 NetPort 用 `rot180°`；不要用 isMirror；改后看局部放大图并确认 anchor/wire 未变 |
+| SCH-AP-12 | **并联同网二脚件各挂一对网络符号的「翅膀式」画法**：如 C1、C2 各拉自己的 3V3/GND（2026-12-19 用户给出人类画法共轨对照图） | `SCH-WR-11`、`SCH-NF-08`、`SCH-WR-10` | 同框同网对二脚件共用电源轨/地轨：一个电源端口 + 一个地符，母线以 T 节点分接各件，器件引脚用短垂直线接入；checker 报 SCH-WR-11 必须改 |
+| SCH-AP-13 | **可见文字相互重叠**：12pt 标题压说明、TEXT 注释压位号/Name、可见网络名相叠（2026-12-19 评审指出） | `SCH-LB-11`、`SCH-LB-04` | 拆行/缩字/挪位，以 checker 估算 bbox + 1600 截图放大目检为准；不要靠隐藏器件必要属性骗过检查 |
 
 ---
 
@@ -221,13 +228,13 @@ description: >-
 
 > 符号 rotation 不是一张固定表：始终按入线方向选，保证符号主体背离入线。`SCH-NF-10` 读取 .esch2 内嵌 SYMBOL 的 POLY 几何判断（GND 宽杠朝外、NetPort 箭头向外）；不要用 mirror 修朝向（SCH-PL-04）。
 
-### 8.2 自动化规范体检与人工审图（0.6.1 完成门）
+### 8.2 自动化规范体检与人工审图（0.6.2 完成门）
 
 每页绘制/修改完成后必须按以下顺序闭环，三项缺一不可：
 
-1. **脚本硬门（确定性规则）**：`python scripts/check_sch_rules.py <该页.esch2> --json`。要求 `summary.errors == 0`、`summary.passed == true`。WARN 逐条去修（`SCH-NF-02` 可见裸网络名、`SCH-NF-07` 竖挂端口、`SCH-LB-01` 隐藏位号/Name、`SCH-WR-01` 电源线未红粗、`SCH-WR-05` 全脚扇出启发式等）；不能清零的（例如页面中文名触发 `SCH-SH-04`）必须在验收里写出原因。JSON 结构：`{summary:{sheets,errors,warnings,passed},sheets:[{file,sheet,passed,errorCount,warnCount,issues:[{severity,rule,message}]}]}`。多页可传多个路径；跳过封面/非电气页用 `--skip=00_`（可重复）。0.6.1 新增检查：每框标题必须有锚点标题、每框必须有说明（ERROR `SCH-BX-10`，带归属/贴放提示才不报 WARN）、网络符号脚必须落在导线端点（ERROR `SCH-NF-09`，与 `SCH-NF-08` 电源/地复用不冲突）、符号图形朝回入线（ERROR `SCH-NF-10`，按 SYMBOL POLY 几何+入线向量）、整颗 IC 全脚直连网络符号的启发式 WARN `SCH-WR-05`。
+1. **脚本硬门（确定性规则）**：`python scripts/check_sch_rules.py <该页.esch2> --json`。要求 `summary.errors == 0`、`summary.passed == true`。WARN 逐条去修（`SCH-NF-02` 可见裸网络名、`SCH-NF-07` 竖挂端口、`SCH-LB-01` 隐藏位号/Name、`SCH-WR-01` 电源线未红粗、`SCH-WR-05` 全脚扇出启发式等）；不能清零的（例如页面中文名触发 `SCH-SH-04`）必须在验收里写出原因。JSON 结构：`{summary:{sheets,errors,warnings,passed},sheets:[{file,sheet,passed,errorCount,warnCount,issues:[{severity,rule,message}]}]}`。多页可传多个路径；跳过封面/非电气页用 `--skip=00_`（可重复）。0.6.1 新增检查：每框标题必须有锚点标题、每框必须有说明（ERROR `SCH-BX-10`，带归属/贴放提示才不报 WARN）、网络符号脚必须落在导线端点（ERROR `SCH-NF-09`，与 `SCH-NF-08` 电源/地复用不冲突）、符号图形朝回入线（ERROR `SCH-NF-10`，按 SYMBOL POLY 几何+入线向量）、整颗 IC 全脚直连网络符号的启发式 WARN `SCH-WR-05`。0.6.2 新增：同框同网对二脚件未共轨直连 ERROR `SCH-WR-11`；可见文字 bbox 相交 ERROR `SCH-LB-11`（宽度估算 0.82，阈值 1.5）。
 2. **原生检查**：`easyeda_drc({target:"sch"})` / 编辑器原生 ERC，要求 passed（INFO 不是错误）；保存必须 `saved:true`，reload 后 fresh readback。
-3. **截图人工目检**：导出/截图后按 `references/VISUAL-REVIEW-CHECKLIST.md` 逐项勾选并记录文件路径：分框是否一眼可读、信号是否从左到右、归属型无源是否紧邻所服务引脚、pin→cap→GND 是否可见、有无整列全脚扇出、有无重叠/压字、**网络符号朝向（A13）是否背离入线**。
+3. **截图人工目检**：导出/截图后按 `references/VISUAL-REVIEW-CHECKLIST.md` 逐项勾选并记录文件路径：分框是否一眼可读、信号是否从左到右、归属型无源是否紧邻所服务引脚、pin→cap→GND 是否可见、有无整列全脚扇出、有无重叠/压字、**网络符号朝向（A13）是否背离入线**；同时复核同框同网并联件共轨（A14）与可见文字不重叠（A15）。
 
 ```bash
 python scripts/check_sch_rules.py <工程目录或单张.esch2路径...> [--json] [--skip=00_]

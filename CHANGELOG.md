@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.2 — 2026-12-19
+
+按用户给出的「同一电源/地共轨直连」人类画法对照图与文字重叠反馈，补上原理图两项硬检并校正文本重叠误报：
+
+- `lceda-sch-rules` 新增 `SCH-WR-11`（同框内共享同一对无序网络的 ≥2 个二脚件必须共轨直连：共享电源/地母线、每轨一个网络符号、T 节点分接；不能每个器件各自挂一对端口/地符）及反例 `SCH-AP-12`；新增 `SCH-LB-11`（可见文字几何相交：Designator/Name、可见 wire NET、TEXT 注释）及反例 `SCH-AP-13`。
+- `check_sch_rules.py`：新增 union-find（wire + 网络符号 + 引脚端点）检测同网对并联件未共轨 → ERROR `SCH-WR-11`；新增统一可见文字 bbox 检测 → ERROR `SCH-LB-11`（`TEXT_WIDTH_SAFETY=0.82`，用 1600×1142 预览实测校准；dx>1.5 且 dy>1.5）；同步 `schematic-design`、`easyeda-official`、审图清单 A14/A15 与 LESSONS。
+- `test/check_sch_rules.test.py` 增至 14 项：新增共轨通过 / 翅膀式 ERROR、可见文字重叠 ERROR、长标题邻列说明不误报回归用例。
+- 新规则对存量页首跑：`SCH-LB-11` 0 条；`SCH-WR-11` 01_MCU 1 组（C1/C2/C5）、02_充电 2 组（C13/C14、C15/C16）、03_电源 7 组（C22–C30、C31–C35、C36/R20、C37/C38、C39/C40/R27）——存量页须按 0.6.2 整改后再验收。
+
 ## 0.6.1 — 2026-12-18
 
 针对「网表连通但人不可读」的二次打回，把原理图可读性/器件归属/先图后件变成硬门：
